@@ -1180,7 +1180,7 @@ const World = {
     return mesh;
   },
 
-  /** Tablones clavados (puerta del sótano) — grupo removible. */
+  /** Tablones clavados (puerta del sótano) — grupo removible, con hitbox completa. */
   boards(x, y, z, ry) {
     const g = new THREE.Group();
     const woodMat = this.mat(Game.phase === 'macabra' ? 'madera_macabra' : 'madera', 1, 1.5, .3);
@@ -1190,7 +1190,188 @@ const World = {
       p.rotation.z = (Math.random() - .5) * .18;
       g.add(p);
     }
+    addPickupHitbox(g, 1.5, 2.2, .3);   // hitbox que cubre todo el hueco (y .3..2.5)
     g.position.set(x, y, z); g.rotation.y = ry;
+    this.houseGroup.add(g);
+    return g;
+  },
+
+  /* ══ MOBILIARIO DECORATIVO (versión bonita / macabra) ══ */
+  /** Silla de madera; macabra: volcada en el suelo. */
+  chair(x, y, z, ry, mac) {
+    const g = new THREE.Group();
+    const m = this.mat(mac ? 'madera_macabra' : 'madera', 1, 1, 1);
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(.46, .08, .46), m); seat.position.y = .45;
+    const back = new THREE.Mesh(new THREE.BoxGeometry(.46, .55, .08), m); back.position.set(0, .74, -.2);
+    g.add(seat, back);
+    [[-.19, -.19], [.19, -.19], [-.19, .19], [.19, .19]].forEach(([lx, lz]) => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(.05, .44, .05), m); leg.position.set(lx, .22, lz); g.add(leg);
+    });
+    g.position.set(x, y, z); g.rotation.y = ry;
+    if (mac) { g.rotation.z = Math.PI * .46; g.position.y = y + .12; }
+    this.houseGroup.add(g);
+    this.colliders.push(new THREE.Box3(new THREE.Vector3(x - .3, y, z - .3), new THREE.Vector3(x + .3, y + .95, z + .3)));
+    return g;
+  },
+
+  /** Planta en maceta; macabra: seca y ladeada. */
+  plant(x, y, z, s = 1, mac) {
+    const g = new THREE.Group();
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(.17 * s, .13 * s, .32 * s, 10), this.plainMat(mac ? 0x2a1c14 : 0x8a5a3c));
+    pot.position.y = .16 * s;
+    const bush = new THREE.Mesh(new THREE.SphereGeometry(.3 * s, 8, 8), this.plainMat(mac ? 0x4a3a22 : 0x2e6b30));
+    bush.position.y = .52 * s;
+    if (mac) { bush.scale.set(1, .75, 1); bush.position.x = .1 * s; pot.rotation.z = .16; }
+    g.add(pot, bush); g.position.set(x, y, z);
+    this.houseGroup.add(g);
+    this.colliders.push(new THREE.Box3(new THREE.Vector3(x - .22 * s, y, z - .22 * s), new THREE.Vector3(x + .22 * s, y + .7 * s, z + .22 * s)));
+    return g;
+  },
+
+  /** Lámpara de pie; macabra: ladeada y sin bombilla. */
+  floorLamp(x, y, z, mac) {
+    const g = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(.18, .2, .06, 10), this.plainMat(mac ? 0x2a241c : 0x3a342c));
+    base.position.y = .03;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 1.45, 8), this.plainMat(mac ? 0x241f18 : 0x6a6458));
+    pole.position.y = .78;
+    const shade = new THREE.Mesh(new THREE.ConeGeometry(.26, .3, 10, 1, true), this.plainMat(mac ? 0x1c1712 : 0xe8d9b0));
+    shade.position.y = 1.58; shade.rotation.x = Math.PI;
+    g.add(base, pole, shade);
+    if (!mac) { const bulb = new THREE.Mesh(new THREE.SphereGeometry(.06, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffe8b0 })); bulb.position.y = 1.5; g.add(bulb); }
+    if (mac) { g.rotation.x = .22; shade.rotation.z = .5; }
+    g.position.set(x, y, z);
+    this.houseGroup.add(g);
+    this.colliders.push(new THREE.Box3(new THREE.Vector3(x - .22, y, z - .22), new THREE.Vector3(x + .22, y + 1.6, z + .22)));
+    return g;
+  },
+
+  /** Lámpara de techo (cordón + pantalla); macabra: torcida y apagada. */
+  ceilingLamp(x, y, z, mac) {
+    const g = new THREE.Group();
+    const cord = new THREE.Mesh(new THREE.CylinderGeometry(.015, .015, .5, 6), this.plainMat(0x1a1814));
+    cord.position.y = .28;
+    const shade = new THREE.Mesh(new THREE.ConeGeometry(.3, .22, 10, 1, true), this.plainMat(mac ? 0x1c1712 : 0xe8d9b0));
+    shade.position.y = -.06; shade.rotation.x = Math.PI;
+    g.add(cord, shade);
+    if (!mac) { const bulb = new THREE.Mesh(new THREE.SphereGeometry(.05, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffe8b0 })); bulb.position.y = -.12; g.add(bulb); }
+    else g.rotation.z = .3;
+    g.position.set(x, y, z);
+    this.houseGroup.add(g);
+    return g;
+  },
+
+  /** Alfombra (pisable, sin colisión); macabra: oscurecida. */
+  rug(x, y, z, w, d, color, mac) {
+    const r = new THREE.Mesh(new THREE.PlaneGeometry(w, d), this.plainMat(mac ? 0x241418 : color));
+    r.rotation.x = -Math.PI / 2; r.position.set(x, y + .012, z);
+    this.houseGroup.add(r);
+    return r;
+  },
+
+  /** Cortina de ventana; macabra: rasgada (un paño torcido).
+   *  alongX=true → ventana en muro norte/sur (paños separan en X, pegados al muro);
+   *  alongX=false → ventana en muro este/oeste (paños separan en Z). */
+  curtain(x, y0, z, w, mac, alongX = true) {
+    const g = new THREE.Group();
+    const m = this.plainMat(mac ? 0x241c1a : 0xa89a80);
+    if (mac) {
+      const p1 = new THREE.Mesh(new THREE.BoxGeometry(.3, 2.0, .06), m);
+      if (alongX) p1.position.set(x - w / 2, y0 + 1.0, z); else { p1.position.set(x, y0 + 1.0, z - w / 2); p1.rotation.y = Math.PI / 2; }
+      p1.rotation.z = .12; g.add(p1);
+      const rag = new THREE.Mesh(new THREE.BoxGeometry(.14, .9, .06), this.plainMat(0x1c1614));
+      if (alongX) { rag.position.set(x + w / 2, y0 + .55, z); } else { rag.position.set(x, y0 + .55, z + w / 2); rag.rotation.y = Math.PI / 2; }
+      rag.rotation.z = -.5; g.add(rag);
+    } else {
+      const mkPane = (px, pz) => {
+        const p = new THREE.Mesh(new THREE.BoxGeometry(.38, 2.2, .07), m);
+        p.position.set(px, y0 + 1.1, pz);
+        if (!alongX) p.rotation.y = Math.PI / 2;
+        return p;
+      };
+      g.add(mkPane(x - w / 2, z), mkPane(x + w / 2, z));
+    }
+    this.houseGroup.add(g);
+    return g;
+  },
+
+  /** Cuadro con marco; macabra: torcido y sombrío. */
+  picture(x, y, z, ry, mac, w = .8, h = .6) {
+    const g = new THREE.Group();
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(w + .1, h + .1, .05), this.plainMat(mac ? 0x1c1512 : 0x4a3b28));
+    const art = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: mac ? 0x14100c : 0x6a8a9c }));
+    art.position.z = .03;
+    g.add(frame, art);
+    if (mac) g.rotation.z = .38;
+    g.rotation.y = ry;
+    g.position.set(x, y, z);
+    this.houseGroup.add(g);
+    return g;
+  },
+
+  /** Librería con libros de colores; macabra: ladeada y libros por el suelo. */
+  shelfBooks(x, y, z, ry, mac) {
+    const g = new THREE.Group();
+    const m = this.mat(mac ? 'madera_macabra' : 'madera', 1, 1, 2);
+    const body = new THREE.Group();
+    [[-.62], [.62]].forEach(([lx]) => { const side = new THREE.Mesh(new THREE.BoxGeometry(.05, 1.9, .68), m); side.position.set(lx, .95, .34); body.add(side); });
+    const back = new THREE.Mesh(new THREE.BoxGeometry(1.24, 1.9, .04), m); back.position.set(0, .95, .48); body.add(back);
+    [.12, .72, 1.32].forEach(by => { const bald = new THREE.Mesh(new THREE.BoxGeometry(1.24, .05, .62), m); bald.position.set(0, by, .06); body.add(bald); });
+    const bookCols = mac ? [0x2a2018, 0x1f1a14, 0x241c14] : [0x8a3b3b, 0x3b6b8a, 0x8a7a3b, 0x5a8a4a, 0x6a4a8a];
+    [.17, .77, 1.37].forEach(by => {
+      let x2 = -.55;
+      while (x2 < .48) {
+        const bw = .07 + Math.random() * .05;
+        const b = new THREE.Mesh(new THREE.BoxGeometry(bw, .34, .3), this.plainMat(bookCols[Math.floor(Math.random() * bookCols.length)]));
+        b.position.set(x2 + bw / 2, by + .19, .06); body.add(b);
+        x2 += bw + .015 + Math.random() * .04;
+      }
+    });
+    g.add(body);
+    if (mac) {
+      g.rotation.z = .07;
+      for (let i = 0; i < 3; i++) {
+        const fb = new THREE.Mesh(new THREE.BoxGeometry(.3, .07, .22), this.plainMat(0x241c14));
+        fb.position.set(.5 + Math.random() * .4, .04, .6 + Math.random() * .3); fb.rotation.y = Math.random() * 1.5; g.add(fb);
+      }
+    }
+    g.position.set(x, y, z); g.rotation.y = ry;
+    this.houseGroup.add(g);
+    const horiz = Math.abs(Math.sin(ry)) > .7;   // girada 90°: la profundidad va en X
+    this.colliders.push(horiz
+      ? new THREE.Box3(new THREE.Vector3(x - .42, y, z - .8), new THREE.Vector3(x + .42, y + 1.95, z + .8))
+      : new THREE.Box3(new THREE.Vector3(x - .8, y, z - .42), new THREE.Vector3(x + .8, y + 1.95, z + .42)));
+    return g;
+  },
+
+  /** Telaraña de esquina (solo fase macabra). */
+  cobweb(x, y, z, ry) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+    const c2 = cv.getContext('2d');
+    c2.strokeStyle = 'rgba(200,195,180,.5)'; c2.lineWidth = 2;
+    for (let i = 0; i <= 6; i++) { const a = i / 6 * Math.PI / 2; c2.beginPath(); c2.moveTo(4, 4); c2.lineTo(4 + Math.cos(a) * 118, 4 + Math.sin(a) * 118); c2.stroke(); }
+    for (let r = 14; r <= 112; r += 16) { c2.beginPath(); c2.arc(4, 4, r, 0, Math.PI / 2); c2.stroke(); }
+    const web = new THREE.Mesh(new THREE.PlaneGeometry(.8, .8), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true }));
+    web.position.set(x, y, z); web.rotation.y = ry;
+    this.houseGroup.add(web);
+    return web;
+  },
+
+  /** Frutero (bol + frutas); macabra: podrido y volcado. */
+  fruitBowl(x, y, z, mac) {
+    const g = new THREE.Group();
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(.16, .1, .09, 12), this.plainMat(mac ? 0x2a2018 : 0xd8d2c4));
+    bowl.position.y = .045; g.add(bowl);
+    if (!mac) {
+      [[0, 0], [.07, .04], [-.06, -.03]].forEach(([fx, fz], i) => {
+        const f = new THREE.Mesh(new THREE.SphereGeometry(.05, 8, 8), this.plainMat([0xc0392b, 0xd4a017, 0x8a4a2a][i]));
+        f.position.set(fx, .17, fz); g.add(f);
+      });
+    } else {
+      const rot = new THREE.Mesh(new THREE.SphereGeometry(.06, 8, 8), this.plainMat(0x3a2a18)); rot.position.set(.16, .07, .1); g.add(rot);
+      bowl.rotation.z = .4;
+    }
+    g.position.set(x, y, z);
     this.houseGroup.add(g);
     return g;
   },
@@ -1233,7 +1414,7 @@ const World = {
     this.box(6.35, -3.2, -4.4, 0.3, 6.4, 3.2, this.mat(mac ? 'pared_macabra' : 'pared', 1, 1, 3));
     this.box(6.35, -3.2, -2.95, 0.3, 6.4, 0.32, this.mat(mac ? 'pared_macabra' : 'pared', 1, 1, 3), { collide: false }); // jamba izq fina
     this.box(7.83, -3.2, -2.95, 0.3, 6.4, 0.32, this.mat(mac ? 'pared_macabra' : 'pared', 1, 1, 3), { collide: false }); // jamba der fina
-    this.box(7.15, 0.8, -2.95, 1.66, 5.4, 0.3, this.mat(mac ? 'pared_macabra' : 'pared', 1, 1, 3)); // dintel sobre la puerta (y 0.8..6.2)
+    this.box(7.15, 2.4, -2.95, 1.66, .8, 0.3, this.mat(mac ? 'pared_macabra' : 'pared', 1, 1, 3)); // dintel sobre la puerta (y 2.4..3.2), hueco libre debajo
   },
 
   /* ══ PLANTA BAJA ══ */
@@ -1243,11 +1424,11 @@ const World = {
     const WOOD = mac ? 'madera_macabra' : 'madera';
     const MET = mac ? 'metal_oxido' : 'metal';
 
-    /* Perímetro p0 (y 0..3.0) — con hueco de la puerta del sótano en el muro norte */
-    this.wallX(-6, -8, 8, 0, 3.0, W, [[6.6, 7.7]]);           // norte: hueco puerta sótano
-    this.wallX(6, -8, 8, 0, 3.0, W, [[-0.8, 0.8]]);           // sur: puerta principal
+    /* Perímetro p0 (y 0..3.0) — sólido; la puerta del sótano da al hueco interior (z=-2.95) */
+    this.wallX(-6, -8, 8, 0, 3.0, W, []);                    // norte
+    this.wallX(6, -8, 8, 0, 3.0, W, [[-0.8, 0.8]]);          // sur: puerta principal
     this.wallZ(-8, -6, 6, 0, 3.0, W, []);
-    this.wallZ(8, -6, 6, 0, 3.0, W, []);                      // este: sin hueco (la puerta del sótano da al hueco interior)
+    this.wallZ(8, -6, 6, 0, 3.0, W, []);
 
     /* Divisiones interiores p0 */
     this.wallZ(-3, -6, 6, 0, 3.0, W, [[-4.6, -3.4], [1.8, 3.0]]);  // oeste-interior: puertas cocina y sala
@@ -1272,6 +1453,40 @@ const World = {
     // TV
     this.box(-7.55, .55, 2.6, .3, .9, 1.5, this.mat(MET, 1, 1, 1));
     this.makeInteractable(this.houseGroup.children[this.houseGroup.children.length - 1], 'tv', { promptKey: 'int_tv' });
+    // mueble de la TV con puertas (bonita) / volcado con cajones fuera (macabra)
+    this.box(-7.5, 0, 2.6, .5, .42, 1.7, this.mat(WOOD, 1, 1, 2));
+    if (mac) {
+      const drawer = this.box(-7.2, .05, 2.0, .5, .18, .42, this.mat(WOOD, 1, 1, 1), { collide: false }); drawer.rotation.y = .4;
+      const drawer2 = this.box(-7.3, .05, 3.2, .5, .18, .42, this.mat(WOOD, 1, 1, 1), { collide: false }); drawer2.rotation.y = -.3;
+    }
+    // pantalla de la TV (mosaico estático en macabra)
+    const tvCv = document.createElement('canvas'); tvCv.width = 64; tvCv.height = 96;
+    const tc = tvCv.getContext('2d');
+    if (mac) { for (let i = 0; i < 300; i++) { tc.fillStyle = `rgba(${40 + Math.random() * 60},${30 + Math.random() * 40},${25 + Math.random() * 30},.8)`; tc.fillRect(Math.random() * 64, Math.random() * 96, 3, 3); } }
+    else { tc.fillStyle = '#101418'; tc.fillRect(0, 0, 64, 96); tc.fillStyle = '#2a3a4a'; tc.fillRect(4, 4, 56, 40); }
+    const tvTex = new THREE.CanvasTexture(tvCv); tvTex.colorSpace = THREE.SRGBColorSpace;
+    const tvScreen = new THREE.Mesh(new THREE.PlaneGeometry(1.2, .8), new THREE.MeshBasicMaterial({ map: tvTex }));
+    tvScreen.position.set(-7.36, 1.0, 2.6); tvScreen.rotation.y = Math.PI / 2;
+    this.houseGroup.add(tvScreen);
+    // LÁMPARA DE PIE junto al sofá
+    this.floorLamp(-3.6, 0, 4.9, mac);
+    this.floorLamp(-7.5, 0, .1, mac);
+    // MESITA AUXILIAR con frutero
+    this.box(subtle ? -4.0 : -4.2, 0, subtle ? 2.0 : 1.8, .6, .55, .6, this.mat(WOOD, 1, 1, 1));
+    this.fruitBowl(subtle ? -4.0 : -4.2, .55, subtle ? 2.0 : 1.8, mac);
+    // plantas grandes
+    this.plant(-3.6, 0, 5.5, 1.25, mac);
+    this.plant(-3.6, 0, -.6, .9, mac);
+    // cuadros de la sala
+    this.picture(-7.83, 2.0, 3.9, Math.PI / 2, mac, .9, .7);
+    this.picture(-7.83, 1.9, .5, Math.PI / 2, mac, .8, .62);
+    // cortina en la ventana sur (x=0); la ventana x=-5 queda despejada para el reloj
+    this.curtain(0, 0, 5.72, 1.5, mac);
+    // alfombra bajo la mesa de centro
+    this.rug(-5.2, 0, 2.6, 3.2, 2.4, 0x7a4a3a, mac);
+    // sillas junto a la mesa de centro (macabras: volcadas)
+    this.chair(-6.1, 0, 1.5, .5, mac);
+    this.chair(-4.3, 0, 3.7, -2.4, mac);
     // RELOJ DE PARED — clave narrativa
     this.clock(-5.4, 2.2, 5.82, Math.PI, .95, Game.flags.relojParado ? '3:33' : '10:12', mac, 'reloj_sala');
     // cuadro (torcido en día 2 sutil)
@@ -1279,6 +1494,8 @@ const World = {
     cuadro.position.set(-7.82, 1.9, .5); cuadro.rotation.y = Math.PI / 2;
     if (subtle || mac) cuadro.rotation.z = .35;
     this.houseGroup.add(cuadro);
+    // telarañas (solo macabra)
+    if (mac) { this.cobweb(-7.8, 2.75, 5.6, Math.PI / 2.2); this.cobweb(-3.25, 2.75, 5.6, -Math.PI / 2.2); this.cobweb(-7.8, 2.6, -.7, Math.PI / 2.4); }
 
     /* ── COCINA (x -8..-3, z -6..-1) ── */
     this.box(-7.5, 0, -5.3, .9, 1.9, .9, this.mat(MET, 1, 1, 2));                 // nevera
@@ -1293,6 +1510,36 @@ const World = {
     this.makeInteractable(grifo, 'grifo', { promptKey: 'int_grifo' });
     this.box(-4.2, 0, -5.6, 1.6, 2.2, .5, this.mat(WOOD, 1, 2, 2));                // armarios
     this.box(-5.2, 0, -2.6, 1.5, .8, .9, this.mat(WOOD, 1, 1, 1));                 // mesa cocina
+    // sillas de la mesa de cocina (macabras: volcadas)
+    this.chair(-4.5, 0, -1.7, Math.PI, mac);
+    this.chair(-6.2, 0, -3.5, 0, mac);
+    // taburetes junto a la encimera
+    this.box(-6.4, 0, -4.2, .42, .62, .42, this.mat(WOOD, 1, 1, 1));
+    this.box(-5.9, 0, -4.2, .42, .62, .42, this.mat(WOOD, 1, 1, 1));
+    // Utensilios colgantes / botes en la encimerta (bonita: colores; macabra: oscuros)
+    if (!mac) {
+      [[-6.7, -5.35], [-6.5, -5.7]].forEach(([ux, uz], i) => { const u = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .22, 8), this.plainMat(i ? 0xd8d2c4 : 0x8a8a92)); u.position.set(ux, 1.12, uz); this.houseGroup.add(u); });
+      [[-4.5, -5.35, 0xc0392b], [-4.3, -5.6, 0x8a7a3b], [-4.05, -5.4, 0x3b6b8a]].forEach(([bx, bz, col]) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, .18, 8), this.plainMat(col)); b.position.set(bx, 1.05, bz); this.houseGroup.add(b); });
+    } else {
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(.1, .08, .2, 8), this.plainMat(0x2a2018)); pot.position.set(-6.5, 1.05, -5.5); pot.rotation.z = .3; this.houseGroup.add(pot);
+    }
+    // lámpara de techo sobre la mesa de cocina
+    this.ceilingLamp(-5.2, 2.72, -2.6, mac);
+    // planta pequeña junto a la nevera
+    this.plant(-7.6, 0, -3.2, .55, mac);
+    // nevera: notas imantadas (bonita) / mancha oscura (macabra)
+    if (!mac) {
+      const cvn = document.createElement('canvas'); cvn.width = cvn.height = 32;
+      const cn = cvn.getContext('2d'); cn.fillStyle = '#d8d2c4'; cn.fillRect(0, 0, 32, 32);
+      cn.fillStyle = '#c9a227'; cn.fillRect(4, 8, 24, 12);
+      const note = new THREE.Mesh(new THREE.PlaneGeometry(.22, .16), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cvn) }));
+      note.position.set(-7.03, 1.5, -5.3); note.rotation.y = Math.PI / 2; this.houseGroup.add(note);
+    } else {
+      const stain = new THREE.Mesh(new THREE.CircleGeometry(.25, 10), new THREE.MeshBasicMaterial({ color: 0x2a0f08 }));
+      stain.position.set(-7.03, 1.2, -5.3); stain.rotation.y = Math.PI / 2; this.houseGroup.add(stain);
+    }
+    // telaraña cocina (macabra)
+    if (mac) this.cobweb(-7.8, 2.7, -1.1, Math.PI / 2.3);
     // VASO (día 1, tarea 1): en la mesa de la cocina, visible solo día 1
     if (Game.day === 1 && !Game.flags.vasoCogido) {
       const vasoM = new THREE.Mesh(new THREE.CylinderGeometry(.05, .04, .14, 10), this.plainMat(mac ? 0x3a3030 : 0xcfe8f0));
@@ -1310,6 +1557,23 @@ const World = {
     /* ── BAÑO 1 (x 4.6..8, z 3.4..6) ── */
     this.box(7.5, 0, 4.2, .6, .85, .6, this.plainMat(mac ? 0x4a4038 : 0xd8d4cc));  // inodoro
     this.box(5.0, 0, 5.5, .7, .9, .6, this.plainMat(mac ? 0x4a4038 : 0xd8d4cc));   // lavabo
+    // toallero con toallas
+    if (!mac) {
+      [[4.95, 5.6], [5.25, 5.6]].forEach(([tx, tz], i) => { const t = new THREE.Mesh(new THREE.BoxGeometry(.16, .5, .05), this.plainMat(i ? 0xa89a80 : 0xd8d2c4)); t.position.set(tx, 1.3, tz); this.houseGroup.add(t); });
+    } else {
+      const rag = new THREE.Mesh(new THREE.BoxGeometry(.3, .55, .05), this.plainMat(0x241c1a)); rag.position.set(5.1, .8, 5.7); rag.rotation.z = .6; this.houseGroup.add(rag);
+    }
+    // alfombrilla frente al lavabo
+    this.rug(6.4, 0, 4.9, .9, .6, 0xa89a80, mac);
+    // estantería con botes (bonita) / rota (macabra)
+    if (!mac) {
+      this.box(7.75, 0, 5.4, .35, 1.5, .5, this.mat(WOOD, 1, 1, 2));
+      [[7.75, 1.0, 5.3, 0x8ab0c9], [7.75, 1.4, 5.45, 0xc9a2a2], [7.75, 1.15, 5.55, 0xd8d2c4]].forEach(([bx, by, bz, col]) => {
+        const b = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .16, 8), this.plainMat(col)); b.position.set(bx, by, bz); this.houseGroup.add(b);
+      });
+    } else {
+      const broken = this.box(7.7, 0, 5.3, .35, .3, .5, this.mat('madera_macabra', 1, 1, 1)); broken.rotation.z = .2;
+    }
     // ESPEJO 1 sobre el lavabo (interactuable: romper → nota)
     const espejoMat = (Game.puzzles.p2 || mac) ? Tex.make('espejo_roto') : Tex.make('espejo');
     const espejo = new THREE.Mesh(new THREE.PlaneGeometry(.9, 1.1), new THREE.MeshBasicMaterial({ map: espejoMat }));
@@ -1332,8 +1596,36 @@ const World = {
     }
     // mesa del comedor (en recibidor; se mueve sutilmente día 2)
     this.box(subtle ? 1.2 : 0, 0, subtle ? 1.4 : .2, 1.8, .8, 1.1, this.mat(WOOD, 1, 2, 1));
+    // frutero y dos velas sobre la mesa del comedor
+    this.fruitBowl(subtle ? 1.2 : 0, .8, subtle ? 1.4 : .2, mac);
+    if (!mac) {
+      [[-.5, -.2], [.5, .3]].forEach(([cx, cz]) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(.035, .045, .14, 8), this.plainMat(0xd8d2c4)); c.position.set((subtle ? 1.2 : 0) + cx, .89, (subtle ? 1.4 : .2) + cz); this.houseGroup.add(c); });
+    }
+    // sillas del comedor
+    this.chair(subtle ? 2.3 : 1.1, 0, subtle ? 2.6 : 1.5, -2.2, mac);
+    this.chair(subtle ? 2.3 : 1.1, 0, subtle ? .2 : -1.1, 2.2, mac);
     // macetas junto a la entrada
     [-1.6, 1.6].forEach(px => { const pot = new THREE.Mesh(new THREE.CylinderGeometry(.22, .16, .4, 8), this.plainMat(mac ? 0x3a2a1a : 0x8a5a3c)); pot.position.set(px, .2, 5.3); this.houseGroup.add(pot); });
+    // plantas junto a la puerta principal (macetas grandes)
+    this.plant(-1.6, .4, 5.3, 1.1, mac);
+    this.plant(1.6, .4, 5.3, 1.1, mac);
+    // alfombra del recibidor
+    this.rug(0, 0, 3.2, 2.2, 1.6, 0x8a7a5a, mac);
+    // lámpara de techo del recibidor
+    this.ceilingLamp(0, 2.72, 2.4, mac);
+    // perchero y cuadros del recibidor
+    if (!mac) {
+      const perch = new THREE.Mesh(new THREE.CylinderGeometry(.03, .05, 1.1, 8), this.plainMat(0x6a6458)); perch.position.set(-2.6, 1.2, 5.6); this.houseGroup.add(perch);
+      const hat = new THREE.Mesh(new THREE.CylinderGeometry(.14, .16, .1, 10), this.plainMat(0x4a3b28)); hat.position.set(-2.6, 1.7, 5.6); this.houseGroup.add(hat);
+    } else {
+      const perch = new THREE.Mesh(new THREE.CylinderGeometry(.03, .05, 1.1, 8), this.plainMat(0x241f18)); perch.position.set(-2.6, .55, 5.6); perch.rotation.z = 1.2; this.houseGroup.add(perch);
+    }
+    this.picture(-2.95, 1.9, 4.4, Math.PI / 2, mac, .7, .55);
+    this.picture(2.95, 1.9, 4.4, -Math.PI / 2, mac, .7, .55);
+    // cuadro grande sobre la mesa del comedor (pared este no existe: es la escalera) — usar pared sur junto a la puerta
+    this.picture(subtle ? 2.0 : 2.4, 2.0, 5.83, Math.PI, mac, 1.1, .8);
+    // telarañas recibidor (macabra)
+    if (mac) { this.cobweb(-3.3, 2.75, 5.55, -Math.PI / 2.3); this.cobweb(3.3, 2.75, 5.55, Math.PI / 2.3); }
 
     /* PUERTA DEL SÓTANO: hoja simple centrada en el hueco (z=-2.95, x 6.6..7.7), con tablones hasta puzle 1 */
     if (!Game.puzzles.p1) {
@@ -1355,9 +1647,8 @@ const World = {
     const WOOD = mac ? 'madera_macabra' : 'madera';
 
     /* Perímetro p1 (y 3.2..6.2) */
-    this.wallX(-6, -8, 8, 3.2, 3.0, W, [[6.6, 7.7]] ? [] : []);
-    this.wallX(-6, -8, 8, 3.2, 3.0, W, []);
-    this.wallX(6, -8, 8, 3.2, 3.0, W, [[-0.6, 0.6]]);
+    this.wallX(-6, -8, 8, 3.2, 3.0, W, []);                    // norte
+    this.wallX(6, -8, 8, 3.2, 3.0, W, [[-0.6, 0.6]]);          // sur: puerta principal
     this.wallZ(-8, -6, 6, 3.2, 3.0, W, []);
     this.wallZ(8, -6, 6, 3.2, 3.0, W, []);
 
@@ -1381,15 +1672,80 @@ const World = {
     this.box(-7.6, 3.2, 3.8, .8, .55, .8, this.mat(WOOD, 1, 1, 1));                 // mesita
     const lamp = new THREE.Mesh(new THREE.ConeGeometry(.22, .35, 8), this.plainMat(mac ? 0x2a2018 : 0xd8c9a0));
     lamp.position.set(-7.6, 3.75, 3.8); this.houseGroup.add(lamp);
+    if (!mac) { const bulb = new THREE.Mesh(new THREE.SphereGeometry(.05, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffe8b0 })); bulb.position.set(-7.6, 3.7, 3.8); this.houseGroup.add(bulb); }
     this.box(-7.6, 3.2, .8, 1.4, 2.3, 1.0, this.mat(WOOD, 1, 1, 2));                // armario ropero
     // RELOJ de mesita
     this.clock(-7.6, 4.05, 3.8, Math.PI / 2, .4, Game.flags.relojParado ? '3:33' : '10:12', mac, 'reloj_mesita');
+    // segunda mesita + lámpara simétrica al otro lado de la cama
+    this.box(-5.2, 3.2, 3.8, .8, .55, .8, this.mat(WOOD, 1, 1, 1));
+    const lamp2 = new THREE.Mesh(new THREE.ConeGeometry(.22, .35, 8), this.plainMat(mac ? 0x2a2018 : 0xd8c9a0));
+    lamp2.position.set(-5.2, 3.75, 3.8); this.houseGroup.add(lamp2);
+    if (!mac) { const bulb2 = new THREE.Mesh(new THREE.SphereGeometry(.05, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffe8b0 })); bulb2.position.set(-5.2, 3.7, 3.8); this.houseGroup.add(bulb2); }
+    // alfombra bajo la cama, cortinas, cuadro y banco a los pies de la cama
+    this.rug(-6.0, 3.2, 2.4, 2.8, 2.0, 0x6a5a8a, mac);
+    this.curtain(-8, 3.2, 2, 1.5, mac, false);      // ventana oeste (muro este/oeste)
+    this.curtain(-5, 3.2, 5.72, 1.5, mac);          // ventana sur
+    this.picture(-3.17, 4.9, 2.2, -Math.PI / 2, mac, .9, .7);
+    this.box(-5.9, 3.2, .9, 1.5, .45, .55, this.mat(mac ? 'tela_macabra' : 'tela', 1, 1, 1));   // banco tapizado
+    if (mac) this.box(-5.9, 3.42, .9, 1.5, .45, .55, this.mat('tela_macabra', 1, 1, 1), { collide: false }).rotation.x = .35;
+    // espejo de pie (bonita) / cubierto con sábana (macabra)
+    if (!mac) {
+      const mf = this.box(-3.4, 3.2, 5.4, .12, 1.7, .5, this.plainMat(0x6a6458));
+      const mir = new THREE.Mesh(new THREE.PlaneGeometry(.4, 1.4), new THREE.MeshBasicMaterial({ map: Tex.make('espejo') }));
+      mir.position.set(-3.46, 4.05, 5.4); mir.rotation.y = -Math.PI / 2; this.houseGroup.add(mir);
+    } else {
+      const sheet = this.box(-3.4, 3.2, 5.4, .3, 1.8, .6, this.plainMat(0x4a443c), { collide: false }); sheet.rotation.y = .3;
+    }
+    // telarañas dormitorio (macabra)
+    if (mac) this.cobweb(-7.8, 5.9, 5.55, Math.PI / 2.3);
 
     /* ── DORMITORIO INFANTIL (x -8..-3, z -6..-1) ── */
     this.box(-6.6, 3.2, -4.6, 1.5, .55, 1.0, this.mat(mac ? 'tela_macabra' : 'tela', 1, 1, 1)); // cama pequeña
     // juguetes
     const toyMat = this.plainMat(mac ? 0x3a2020 : 0xb85a5a);
     [-4.2, -3.8, -4.4].forEach((px, i) => { const t = new THREE.Mesh(i === 1 ? new THREE.SphereGeometry(.16, 10, 10) : new THREE.BoxGeometry(.3, .3, .3), toyMat); t.position.set(px, 3.36 + (i === 1 ? .16 : .15), -2 + i * .5); this.houseGroup.add(t); });
+    // ESTANTERÍA de libros (pared oeste de la habitación; macabra: ladeada + libros por el suelo)
+    this.shelfBooks(-3.7, 3.2, -2.6, Math.PI / 2, mac);
+    // caja de juguetes abierta (bonita) / volcada con juguetes regados (macabra)
+    if (!mac) {
+      const toybox = this.box(-7.5, 3.2, -2.0, 1.0, .55, .65, this.plainMat(0x3b6b8a));
+      const lid = this.box(-7.5, 3.75, -2.25, 1.0, .09, .5, this.plainMat(0x8ab0c9), { collide: false }); lid.rotation.x = -.7; lid.position.set(-7.5, 3.85, -2.3);
+      [[-6.9, -2.3, 0xc0392b], [-7.2, -1.7, 0x8a7a3b], [-6.7, -1.9, 0x5a8a4a]].forEach(([bx, bz, col]) => {
+        const b = new THREE.Mesh(new THREE.BoxGeometry(.22, .22, .22), this.plainMat(col)); b.position.set(bx, 3.31, bz); b.rotation.y = Math.random(); this.houseGroup.add(b);
+      });
+    } else {
+      const toybox = this.box(-7.5, 3.2, -2.0, 1.0, .55, .65, this.plainMat(0x2a2020)); toybox.rotation.z = .18;
+      [[-6.9, -2.4], [-6.5, -1.8], [-7.0, -1.5]].forEach(([bx, bz]) => {
+        const b = new THREE.Mesh(new THREE.BoxGeometry(.22, .22, .22), this.plainMat(0x241c1a)); b.position.set(bx, 3.31, bz); b.rotation.y = Math.random() * 2; this.houseGroup.add(b);
+      });
+    }
+    // lámpara de estrella en la mesita de la cama infantil
+    this.box(-7.55, 3.2, -4.6, .7, .55, .7, this.mat(WOOD, 1, 1, 1));
+    if (!mac) {
+      const star = new THREE.Mesh(new THREE.OctahedronGeometry(.16), new THREE.MeshBasicMaterial({ color: 0xffd9a0 }));
+      star.position.set(-7.55, 4.0, -4.6); this.houseGroup.add(star);
+    } else {
+      const starOff = new THREE.Mesh(new THREE.OctahedronGeometry(.16), this.plainMat(0x1c1712));
+      starOff.position.set(-7.55, 3.9, -4.6); starOff.rotation.z = .5; this.houseGroup.add(starOff);
+    }
+    // alfombra con dibujos + cortina + dibujo infantil en pared
+    this.rug(-5.4, 3.2, -3.0, 2.2, 1.6, 0x8a7a3b, mac);
+    this.curtain(-8, 3.2, -3.5, 1.5, mac, false);   // ventana oeste del dormitorio infantil
+    this.picture(-5.4, 4.9, -5.83, 0, mac, .7, .55);
+    // juguete favorito: caballito de madera (macabra: tumbado)
+    const horse = new THREE.Group();
+    const hm = this.mat(mac ? 'madera_macabra' : 'madera', 1, 1, 1);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(.5, .3, .22), hm); body.position.y = .5;
+    const head = new THREE.Mesh(new THREE.BoxGeometry(.2, .3, .2), hm); head.position.set(.28, .72, 0);
+    const rocker = new THREE.Mesh(new THREE.BoxGeometry(.8, .06, .1), hm); rocker.position.y = .12;
+    [[-.2], [.2]].forEach(([rx]) => { const rr = new THREE.Mesh(new THREE.BoxGeometry(.06, .5, .1), hm); rr.position.set(rx, .38, .24); horse.add(rr); const rr2 = rr.clone(); rr2.position.z = -.24; horse.add(rr2); });
+    horse.add(body, head, rocker);
+    horse.position.set(-5.0, 3.2, -2.2); horse.rotation.y = .4;
+    if (mac) { horse.rotation.z = 1.35; horse.position.y = 3.38; }
+    this.houseGroup.add(horse);
+    this.colliders.push(new THREE.Box3(new THREE.Vector3(-5.4, 3.2, -2.6), new THREE.Vector3(-4.6, 4.0, -1.8)));
+    // telarañas infantil (macabra)
+    if (mac) this.cobweb(-7.8, 5.9, -5.55, Math.PI / 2.3);
     // CAJA FUERTE DE JUGUETE (interactuable: código)
     const caja = this.box(-7.4, 3.2, -5.4, 1.1, .9, .8, this.mat(mac ? 'metal_oxido' : 'metal', 1, 1, 1));
     caja.add(new THREE.Mesh(new THREE.PlaneGeometry(.5, .5), new THREE.MeshBasicMaterial({ color: mac ? 0x1a0a0a : 0x9c8a6a, map: null })));
@@ -1401,6 +1757,24 @@ const World = {
     esp2.position.set(6.0, 4.95, 5.82); esp2.rotation.y = Math.PI;
     this.houseGroup.add(esp2);
     this.makeInteractable(esp2, 'espejo2', { promptKey: 'int_espejo' });
+    // alfombrilla + toallero + estantería de baño2
+    this.rug(6.9, 3.2, 3.9, 1.1, .6, 0xa89a80, mac);
+    if (!mac) {
+      [[7.5, 5.6], [7.8, 5.6]].forEach(([tx, tz], i) => { const t = new THREE.Mesh(new THREE.BoxGeometry(.16, .5, .05), this.plainMat(i ? 0xa89a80 : 0xd8d2c4)); t.position.set(tx, 4.5, tz); this.houseGroup.add(t); });
+      [[7.6, 4.35, 0x8ab0c9], [7.85, 4.15, 0xc9a2a2]].forEach(([bx, by, col]) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .16, 8), this.plainMat(col)); b.position.set(bx, by, 5.5); this.houseGroup.add(b); });
+    } else {
+      const rag = new THREE.Mesh(new THREE.BoxGeometry(.3, .55, .05), this.plainMat(0x241c1a)); rag.position.set(7.65, 3.6, 5.7); rag.rotation.z = .7; this.houseGroup.add(rag);
+    }
+    // cuadro pequeño en baño2 + telaraña (macabra)
+    this.picture(4.78, 4.9, 4.4, Math.PI / 2, mac, .6, .45);
+    if (mac) this.cobweb(7.8, 5.9, 5.55, Math.PI / 2.3);
+
+    /* ── PASILLO P1 (x -3..4.6): lámpara de techo + cuadros + alfombra ── */
+    this.ceilingLamp(1, 5.95, 0, mac);
+    this.rug(0.5, 3.2, .0, 1.6, 4.5, 0x8a5a4a, mac);
+    this.picture(-1, 4.9, .0, 0, mac, .8, .6);
+    this.picture(1.2, 4.9, .0, 0, mac, .8, .6);
+    if (mac) { this.cobweb(-2.9, 5.9, -1.4, Math.PI / 2.5); this.cobweb(4.4, 5.9, -1.4, -Math.PI / 2.5); }
 
     /* ── ARMARIO EMPOTRADO (x 4.6..8, z -6..-3): estantes + MARTILLO + PANEL OCULTO ── */
     this.box(5.1, 3.2, -4.5, .8, 2.2, 2.4, this.mat(WOOD, 1, 1, 2));   // estantes laterales
@@ -1470,6 +1844,34 @@ const World = {
     });
     // estantería con reliquias + caja de fusibles (decoración)
     this.box(-7.4, -3.0, 2.5, 1.0, 2.0, .8, this.mat('madera_macabra', 1, 1, 2));
+    // botes y frascos en la estantería
+    [[-7.55, -2.6, 2.2], [-7.3, -2.35, 2.6], [-7.5, -1.9, 2.3], [-7.2, -1.7, 2.5]].forEach(([bx, by, bz]) => {
+      const jar = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, .2, 8), this.plainMat(0x3a3a2e));
+      jar.position.set(bx, by, bz); this.houseGroup.add(jar);
+    });
+    // caja de fusibles en la pared
+    this.box(-5.5, -3.0, -5.7, .7, .9, .25, this.mat('metal_oxido', 1, 1, 1));
+    const fuse = new THREE.Mesh(new THREE.PlaneGeometry(.5, .6), new THREE.MeshBasicMaterial({ color: 0x14100c }));
+    fuse.position.set(-5.5, -2.5, -5.56); this.houseGroup.add(fuse);
+    // cajas apiladas (montón 1: junto a la escalera; montón 2: pared oeste)
+    [[6.2, -3.0, -5.4, .8], [6.2, -2.35, -5.4, .65], [5.4, -3.0, -5.2, .6]].forEach(([cx, cy, cz, s]) => {
+      const cb = this.box(cx, cy, cz, s, s, s, this.mat('madera_macabra', 1, 1, 1));
+      cb.rotation.y = (Math.random() - .5) * .5;
+    });
+    const cb2 = this.box(-7.5, -3.0, -1.0, .9, .75, .9, this.mat('madera_macabra', 1, 1, 1)); cb2.rotation.y = .3;
+    const cb3 = this.box(-7.5, -2.25, -1.0, .7, .55, .7, this.mat('madera_macabra', 1, 1, 1)); cb3.rotation.y = -.2;
+    // herramientas colgadas (palas, rastrillo) en pared sur
+    [[-7.5, -5.7, .12], [-6.9, -5.7, -.14]].forEach(([tx, tz, rot]) => {
+      const stick = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 1.1, 6), this.plainMat(0x241f18));
+      stick.position.set(tx, -2.1, tz); stick.rotation.z = rot; this.houseGroup.add(stick);
+    });
+    // mancha oscura en el suelo (solo base del ritual ya existe) + telarañas sótano
+    this.cobweb(-7.8, -.6, -5.55, Math.PI / 2.3);
+    this.cobweb(7.8, -.6, -5.55, -Math.PI / 2.3);
+    this.cobweb(-7.8, -.6, 5.55, Math.PI / 2.3);
+    // gotera: charco (círculo oscuro)
+    const puddle = new THREE.Mesh(new THREE.CircleGeometry(.5, 12), new THREE.MeshBasicMaterial({ color: 0x14100c }));
+    puddle.rotation.x = -Math.PI / 2; puddle.position.set(4.5, -2.99, 3.4); this.houseGroup.add(puddle);
   },
 
   /* ══ ATMÓSFERA: luces + niebla CSS ══ */
@@ -1565,8 +1967,9 @@ const Player = {
     const speed = (Keys.shift ? CONFIG.runSpeed : CONFIG.walkSpeed) * (Game.sanity < 30 ? .85 : 1);
     // dirección relativa al yaw
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
-    const wx = (ix * cos - iz * sin) * -1 * speed;   // yaw=0 mira -Z
-    const wz = (iz * cos + ix * sin) * -1 * speed;
+    // yaw=0 mira -Z; derecha del jugador = (cos yaw, 0, -sin yaw), adelante = (-sin yaw, 0, -cos yaw)
+    const wx = (ix * cos - iz * sin) * speed;
+    const wz = -(iz * cos + ix * sin) * speed;
     this.vel.x = wx; this.vel.z = wz;
 
     // gravedad
@@ -1832,6 +2235,8 @@ const Narrative = {
     }
     World.buildAll();
     Entities.spawnForDay();
+    // ítems rituales (día 5+): vela, mechón y foto; se colocan aunque no se haya leído el diario
+    if (Game.day >= 5 && !Game.hasArtifact) Entities.spawnRitualItems();
     this.setupDayLogic();
     Player.reset(Game.playerStart.x, Game.playerStart.y, Game.playerStart.z, Game.playerStart.yaw ?? Math.PI);
     HUD.showAll();
@@ -1965,7 +2370,8 @@ const Narrative = {
 
       /* PUZLE 3 — caja */
       case 'caja':
-        if (Game.day >= 4 || Game.puzzles.p2) this.openCodeInput();
+        if (Game.puzzles.p3open) toast(T('sub_caja_ok'));   // ya resuelta: solo mensaje
+        else if (Game.day >= 4 || Game.puzzles.p2) this.openCodeInput();
         else Audio.playSfx('doorLocked');
         break;
 
@@ -2158,6 +2564,7 @@ const Narrative = {
     $('#code-title').textContent = T('code_title');
     $('#code-hint').textContent = Game.day >= 4 ? 'Tres hermanos lloraban, uno calló, cuatro velas quedaron, uno se apagó.' : '···';
     CodeInput.open('3141', (ok) => {
+      Game.state = 'playing';   // restaurar estado (la caja no es cinemática sostenida)
       if (ok) {
         Game.puzzles.p3open = true;
         Items.give('llave');
@@ -2176,6 +2583,7 @@ const Narrative = {
     $('#order-title').textContent = T('order_title');
     $('#order-parable').textContent = T('wh_velada_orden');
     OrderPuzzle.open((ok) => {
+      Game.state = 'playing';   // restaurar estado tras el puzle
       if (ok) {
         Items.take('vela'); Items.take('mechon'); Items.take('foto');
         Game.hasArtifact = true;
@@ -2256,10 +2664,7 @@ const Narrative = {
       World.houseGroup.add(d2);
       World.makeInteractable(d2, 'dibujo', { promptKey: 'int_dibujo', kind: 2 });
     }
-    // ítems rituales (día 5+): vela (salón), mechón (baño1), foto (cama infantil)
-    if (Game.day >= 5 && !(Items.has('vela') && Items.has('mechon') && Items.has('foto'))) {
-      Entities.spawnRitualItems();
-    }
+    // ítems rituales: colocados por Entities.spawnRitualItems desde startDay (día 5+)
   },
 
   /** Muestra una nota en el lector. */
@@ -2833,5 +3238,4 @@ if (document.readyState === 'loading') addEventListener('DOMContentLoaded', boot
 else boot();
 
 
-/* QA hook */
 window.__casa7 = { Game, Player, World, Entities, Narrative, Items, Save, HUD, Subtitle, i18n, T, getLang: () => lang, setLang: (l) => { lang = l; UI.applyLanguage(); } };
