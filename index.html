@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#050505">
+  <title>La Casa de los 7 Días</title>
+  <meta name="description" content="Juego de terror y misterio sobrenatural en primera persona. Sobrevive 7 días y rompe la maldición.">
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='0.9em' font-size='90'%3E%F0%9F%8F%9A%3C/text%3E%3C/svg%3E">
+  <!-- Import map: Three.js r160 por CDN, sin dependencias locales -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+    }
+  }
+  </script>
+</head>
+<body>
+
+  <!-- ══════════════════════════════════════════════
+       CANVAS 3D (Three.js) — capa más baja
+  ══════════════════════════════════════════════ -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Niebla volumétrica CSS encima del 3D -->
+  <div id="mist-layer" aria-hidden="true"></div>
+
+  <!-- Vignette de terror (se intensifica con pérdida de cordura) -->
+  <div id="vignette" aria-hidden="true"></div>
+  <!-- Desenfoque/latidos al recibir daño -->
+  <div id="damage-overlay" aria-hidden="true"></div>
+
+  <!-- ══════════════════════════════════════════════
+       MENÚ PRINCIPAL
+  ══════════════════════════════════════════════ -->
+  <div id="menu" class="screen visible">
+    <!-- Fondo: casa silueteada + luna + niebla animada (CSS puro) -->
+    <div class="menu-bg" aria-hidden="true">
+      <div class="moon"></div>
+      <div class="stars"></div>
+      <div class="house-silhouette">
+        <div class="hs-roof"></div>
+        <div class="hs-body">
+          <div class="hs-window w1"></div><div class="hs-window w2"></div>
+          <div class="hs-window w3"></div><div class="hs-window w4"></div>
+          <div class="hs-door"></div>
+        </div>
+        <div class="hs-ground"></div>
+      </div>
+      <div class="fog f1"></div><div class="fog f2"></div><div class="fog f3"></div>
+    </div>
+
+    <div class="menu-panel">
+      <h1 id="menu-title">LA CASA<br>DE LOS 7 DÍAS</h1>
+      <p class="menu-subtitle" id="menu-tagline">— Siente. Observa. Sobrevive. —</p>
+
+      <nav class="menu-buttons" id="menu-buttons">
+        <button class="mbtn" data-action="start"      id="btn-start">COMENZAR</button>
+        <button class="mbtn" data-action="options"    id="btn-options">OPCIONES</button>
+        <button class="mbtn" data-action="language"   id="btn-language">IDIOMA</button>
+        <button class="mbtn" data-action="saves"      id="btn-saves">GUARDAR / CARGAR / NUEVA PARTIDA</button>
+        <button class="mbtn" data-action="quit"       id="btn-quit">SALIR</button>
+      </nav>
+    </div>
+    <p class="menu-version">v1.0 · Three.js r160 · WebGL</p>
+  </div>
+
+  <!-- ══════════════════════════════════════════════
+       SUBMENÚS
+  ══════════════════════════════════════════════ -->
+  <!-- OPCIONES -->
+  <div id="options-menu" class="screen submenu">
+    <div class="panel">
+      <h2 data-i18n="options_title">OPCIONES</h2>
+      <div class="opt-row">
+        <label for="music-slider" data-i18n="options_music">Música</label>
+        <input type="range" id="music-slider" min="0" max="100" value="70">
+        <span id="music-val">70</span>
+      </div>
+      <div class="opt-row">
+        <label for="sfx-slider" data-i18n="options_sfx">Efectos</label>
+        <input type="range" id="sfx-slider" min="0" max="100" value="80">
+        <span id="sfx-val">80</span>
+      </div>
+      <div class="opt-row">
+        <label for="quality-select" data-i18n="options_quality">Calidad</label>
+        <select id="quality-select">
+          <option value="high" data-i18n="options_quality_high">Alta</option>
+          <option value="low" data-i18n="options_quality_low">Baja (móvil)</option>
+        </select>
+      </div>
+      <div class="opt-actions">
+        <button class="mbtn small" data-close="options-menu" data-i18n="ui_back">VOLVER</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- IDIOMA -->
+  <div id="language-menu" class="screen submenu">
+    <div class="panel">
+      <h2 data-i18n="lang_title">IDIOMA / LANGUAGE</h2>
+      <div class="lang-actions">
+        <button class="mbtn lang-btn" data-lang="en">🇬🇧 English</button>
+        <button class="mbtn lang-btn" data-lang="es">🇪🇸 Español</button>
+      </div>
+      <div class="opt-actions">
+        <button class="mbtn small" data-close="language-menu" data-i18n="ui_back">VOLVER</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GUARDAR / CARGAR -->
+  <div id="saves-menu" class="screen submenu">
+    <div class="panel wide">
+      <h2 data-i18n="saves_title">PARTIDAS GUARDADAS</h2>
+      <div id="save-slots"></div>
+      <button class="mbtn" id="btn-new-game" data-i18n="saves_new">NUEVA PARTIDA</button>
+      <div class="opt-actions">
+        <button class="mbtn small" data-close="saves-menu" data-i18n="ui_back">VOLVER</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONFIRMACIÓN GENÉRICA -->
+  <div id="confirm-menu" class="screen submenu">
+    <div class="panel">
+      <h2 id="confirm-title" data-i18n="confirm_title">¿ESTÁS SEGURO?</h2>
+      <p id="confirm-text">—</p>
+      <div class="lang-actions">
+        <button class="mbtn small danger" id="confirm-yes" data-i18n="ui_yes">SÍ</button>
+        <button class="mbtn small" id="confirm-no" data-i18n="ui_no">NO</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANTALLA DE SALIDA (window.close suele fallar) -->
+  <div id="exit-screen" class="screen">
+    <div class="panel">
+      <p class="exit-text" data-i18n="exit_text">Puedes cerrar la pestaña para salir</p>
+      <button class="mbtn" id="btn-exit-back" data-i18n="exit_back">Volver al menú</button>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════
+       HUD DURANTE EL JUEGO
+  ══════════════════════════════════════════════ -->
+  <div id="hud" aria-hidden="true">
+
+    <!-- Día + hora, esquina superior derecha -->
+    <div id="day-panel">
+      <span id="day-label">DÍA 1</span>
+      <span id="time-label">18:00</span>
+    </div>
+
+    <!-- Botón pausa arriba izquierda -->
+    <button id="pause-btn" title="Pausa (ESC)">⏸ ESC</button>
+
+    <!-- Cordura (inferior derecha, solo casa macabra) -->
+    <div id="sanity-panel" class="hidden">
+      <span id="sanity-icon">🧠</span>
+      <div class="sanity-bar"><div id="sanity-fill"></div></div>
+      <span id="sanity-pct">100</span>
+    </div>
+
+    <!-- Tareas del día (arriba centrado) -->
+    <div id="task-panel" class="hidden">
+      <h3 id="task-title">TAREAS</h3>
+      <ul id="task-list"></ul>
+    </div>
+
+    <!-- Objetivo actual -->
+    <div id="objective-panel" class="hidden"><span id="objective-text"></span></div>
+
+    <!-- Inventário: 5 slots 64x64 -->
+    <div id="inventory">
+      <div class="inv-slot" data-slot="0"><span class="inv-emoji"></span><span class="inv-key">1</span></div>
+      <div class="inv-slot" data-slot="1"><span class="inv-emoji"></span><span class="inv-key">2</span></div>
+      <div class="inv-slot" data-slot="2"><span class="inv-emoji"></span><span class="inv-key">3</span></div>
+      <div class="inv-slot" data-slot="3"><span class="inv-emoji"></span><span class="inv-key">4</span></div>
+      <div class="inv-slot" data-slot="4"><span class="inv-emoji"></span><span class="inv-key">5</span></div>
+      <div id="inv-tip"></div>
+    </div>
+
+    <!-- Tooltip de inventario -->
+    <div id="inv-tooltip" class="hidden"></div>
+
+    <!-- Prompt de interacción flotante -->
+    <div id="interact-prompt" class="hidden"></div>
+
+    <!-- Joystick táctil/ratón, inferior izquierda -->
+    <div id="joystick">
+      <div id="joy-knob"></div>
+    </div>
+
+    <!-- Botón interactuar móvil -->
+    <button id="mobile-interact" class="hidden">👁</button>
+
+    <!-- Subtítulos del protagonista -->
+    <div id="subtitle" class="hidden"></div>
+
+    <!-- Mensajes de entidades (susurros) -->
+    <div id="whisper" class="hidden"></div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════
+       PAUSA (durante el juego)
+  ══════════════════════════════════════════════ -->
+  <div id="pause-menu" class="screen submenu">
+    <div class="panel">
+      <h2 data-i18n="pause_title">PAUSA</h2>
+      <div class="menu-buttons">
+        <button class="mbtn" id="btn-resume" data-i18n="pause_resume">REANUDAR</button>
+        <button class="mbtn" data-open="options-inpause" data-i18n="menu_options">OPCIONES</button>
+        <button class="mbtn" id="btn-pause-menu" data-i18n="pause_tomenu">MENÚ PRINCIPAL</button>
+      </div>
+    </div>
+  </div>
+  <!-- Opciones dentro de la pausa (reutiliza sliders) -->
+  <div id="options-inpause" class="screen submenu">
+    <div class="panel">
+      <h2 data-i18n="options_title">OPCIONES</h2>
+      <div class="opt-row">
+        <label for="music-slider2" data-i18n="options_music">Música</label>
+        <input type="range" id="music-slider2" min="0" max="100" value="70">
+        <span id="music-val2">70</span>
+      </div>
+      <div class="opt-row">
+        <label for="sfx-slider2" data-i18n="options_sfx">Efectos</label>
+        <input type="range" id="sfx-slider2" min="0" max="100" value="80">
+        <span id="sfx-val2">80</span>
+      </div>
+      <div class="opt-actions">
+        <button class="mbtn small" data-close="options-inpause" data-open="pause-menu" data-i18n="ui_back">VOLVER</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════
+       CINEMÁTICAS / TRANSICIONES
+  ══════════════════════════════════════════════ -->
+  <!-- Fundido negro genérico -->
+  <div id="fade-layer"></div>
+
+  <!-- Pantalla de "DÍA X" al empezar cada día -->
+  <div id="day-intro" class="screen">
+    <h2 id="day-intro-text">DÍA 1</h2>
+    <p id="day-intro-sub"></p>
+  </div>
+
+  <!-- Jumpscare -->
+  <div id="jumpscare" aria-hidden="true">
+    <div class="js-face"></div>
+  </div>
+
+  <!-- Nota / leíble (diario, papel con sangre) -->
+  <div id="note-reader" class="screen">
+    <div class="panel note-panel">
+      <h3 id="note-title"></h3>
+      <div id="note-body"></div>
+      <button class="mbtn small" id="note-close" data-i18n="ui_close">CERRAR</button>
+    </div>
+  </div>
+
+  <!-- Input de código (caja fuerte) -->
+  <div id="code-input" class="screen">
+    <div class="panel">
+      <h3 id="code-title" data-i18n="code_title">INTRODUCE EL CÓDIGO</h3>
+      <div class="code-display"><span id="code-display">____</span></div>
+      <div class="keypad">
+        <button class="key" data-k="1">1</button><button class="key" data-k="2">2</button><button class="key" data-k="3">3</button>
+        <button class="key" data-k="4">4</button><button class="key" data-k="5">5</button><button class="key" data-k="6">6</button>
+        <button class="key" data-k="7">7</button><button class="key" data-k="8">8</button><button class="key" data-k="9">9</button>
+        <button class="key" data-k="del">⌫</button><button class="key" data-k="0">0</button><button class="key ok" data-k="ok">✔</button>
+      </div>
+      <p id="code-hint"></p>
+      <div class="opt-actions"><button class="mbtn small" id="code-cancel" data-i18n="ui_cancel">CANCELAR</button></div>
+    </div>
+  </div>
+
+  <!-- Selector de orden (puzle 5: vela / mechero / foto) -->
+  <div id="order-puzzle" class="screen">
+    <div class="panel">
+      <h3 id="order-title"></h3>
+      <p id="order-parable"></p>
+      <div class="order-slots">
+        <div class="order-slot" data-pos="0">1</div>
+        <div class="order-slot" data-pos="1">2</div>
+        <div class="order-slot" data-pos="2">3</div>
+      </div>
+      <div class="order-items">
+        <div class="order-item" data-item="vela">🕯️ <span data-i18n="item_vela">Vela</span></div>
+        <div class="order-item" data-item="mechon">🧵 <span data-i18n="item_mechon">Mechón de pelo</span></div>
+        <div class="order-item" data-item="foto">🖼️ <span data-i18n="item_foto">Fotografía</span></div>
+      </div>
+      <div class="opt-actions">
+        <button class="mbtn small" id="order-reset" data-i18n="order_reset">REINICIAR</button>
+        <button class="mbtn small" id="order-confirm" data-i18n="order_confirm">CONFIRMAR</button>
+        <button class="mbtn small" id="order-cancel" data-i18n="ui_cancel">CANCELAR</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Final del juego: luz + créditos -->
+  <div id="credits" class="screen">
+    <div class="credits-body">
+      <h2 id="credits-title" data-i18n="credits_title">LA CASA QUEDA EN SILENCIO</h2>
+      <div id="credits-text"></div>
+      <button class="mbtn" id="btn-credits-menu" data-i18n="credits_tomenu">VOLVER AL MENÚ</button>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════
+       CARGA DEL MOTOR
+  ══════════════════════════════════════════════ -->
+  <script type="module" src="game.js"></script>
+</body>
+</html>
