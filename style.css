@@ -198,8 +198,8 @@ button{font-family:inherit}
   border:1px solid rgba(255,255,255,.2);border-radius:10px;padding:7px 14px;font-size:.82rem;color:#fff;letter-spacing:.03em}
 #interact-prompt b{color:var(--gold)}
 
-/* Joystick */
-#joystick{position:absolute;left:calc(18px + env(safe-area-inset-left));bottom:calc(18px + env(safe-area-inset-bottom));
+/* Joystick (subido para no tapar la primera casilla del inventario) */
+#joystick{position:absolute;left:calc(18px + env(safe-area-inset-left));bottom:calc(118px + env(safe-area-inset-bottom));
   width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,rgba(30,28,24,.55),rgba(10,10,10,.55));
   border:2px solid rgba(255,255,255,.22);display:none;z-index:25;touch-action:none}
 #joystick.on{display:block}

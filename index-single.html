@@ -207,8 +207,8 @@ button{font-family:inherit}
   border:1px solid rgba(255,255,255,.2);border-radius:10px;padding:7px 14px;font-size:.82rem;color:#fff;letter-spacing:.03em}
 #interact-prompt b{color:var(--gold)}
 
-/* Joystick */
-#joystick{position:absolute;left:calc(18px + env(safe-area-inset-left));bottom:calc(18px + env(safe-area-inset-bottom));
+/* Joystick (subido para no tapar la primera casilla del inventario) */
+#joystick{position:absolute;left:calc(18px + env(safe-area-inset-left));bottom:calc(118px + env(safe-area-inset-bottom));
   width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,rgba(30,28,24,.55),rgba(10,10,10,.55));
   border:2px solid rgba(255,255,255,.22);display:none;z-index:25;touch-action:none}
 #joystick.on{display:block}
@@ -723,6 +723,8 @@ const i18n = {
     int_armario_trasero: 'Abrir el panel del armario', int_armario_cerrado: 'Panel del armario',
     int_altar: 'Colocar objetos en el altar', int_sellar: 'Sellar la entidad',
     int_tablones: 'Arrancar tablones con el martillo', int_sotano_cerrada: 'Puerta del sótano',
+    int_portal_down: 'Bajar al sótano (esfera de paso)', int_portal_up: 'Subir a planta baja (esfera de paso)',
+    sub_portal: 'La esfera te envuelve... el suelo parece disolverse un instante.',
     int_dibujo: 'Examinar el dibujo', int_diario: 'Leer el diario', int_nota: 'Leer la nota',
     int_bebedero: 'Beber agua', int_tv: 'Encender la televisión',
     item_vaso: 'Vaso', item_vaso_d: 'Un vaso de cristal. Vacío, por ahora.',
@@ -858,6 +860,8 @@ const i18n = {
     int_armario_trasero: 'Open the wardrobe panel', int_armario_cerrado: 'Wardrobe panel',
     int_altar: 'Place items on the altar', int_sellar: 'Seal the entity',
     int_tablones: 'Pry the boards with the hammer', int_sotano_cerrada: 'Basement door',
+    int_portal_down: 'Descend to the basement (passage sphere)', int_portal_up: 'Go back upstairs (passage sphere)',
+    sub_portal: 'The sphere engulfs you... the floor seems to dissolve for a moment.',
     int_dibujo: 'Examine the drawing', int_diario: 'Read the diary', int_nota: 'Read the note',
     int_bebedero: 'Drink water', int_tv: 'Turn on the TV',
     item_vaso: 'Glass', item_vaso_d: 'A glass. Empty, for now.',
@@ -1147,9 +1151,9 @@ const Audio = {
           o.connect(g); g.connect(bus); o.start(tt); o.stop(tt + 1.2); });
         break;
       }
-      case 'tick': { // reloj tic-tac
-        const o = this.ctx.createOscillator(); o.type='square'; o.frequency.value = this.stepPhase ? 1050 : 1350;
-        const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.10, t + .004); g.gain.exponentialRampToValueAtTime(0.0001, t + .05);
+      case 'tick': { // reloj tic-tac (volumen bajo para no agobiar)
+        const o = this.ctx.createOscillator(); o.type='sine'; o.frequency.value = this.stepPhase ? 620 : 780;
+        const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.035, t + .006); g.gain.exponentialRampToValueAtTime(0.0001, t + .06);
         o.connect(g); g.connect(bus); o.start(t); o.stop(t + .08);
         this.stepPhase ^= 1; break;
       }
@@ -1750,24 +1754,54 @@ const World = {
 
   /** Reloj de pared/mesita: caja + esfera con hora dibujada. */
   clock(x, y, z, ry, size, timeStr, macabra, interactId) {
-    const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+    const cv = document.createElement('canvas'); cv.width = cv.height = 256;
     const c2 = cv.getContext('2d');
-    c2.fillStyle = macabra ? '#241a14' : '#d8d2c4'; c2.fillRect(0, 0, 128, 128);
-    c2.beginPath(); c2.arc(64, 64, 52, 0, 7); c2.fillStyle = macabra ? '#15100b' : '#f5f2e8'; c2.fill();
-    c2.lineWidth = 5; c2.strokeStyle = macabra ? '#3a3025' : '#4a3b28'; c2.stroke();
+    c2.fillStyle = macabra ? '#241a14' : '#d8d2c4'; c2.fillRect(0, 0, 256, 256);
+    c2.beginPath(); c2.arc(128, 128, 108, 0, 7); c2.fillStyle = macabra ? '#15100b' : '#f5f2e8'; c2.fill();
+    c2.lineWidth = 9; c2.strokeStyle = macabra ? '#3a3025' : '#4a3b28'; c2.stroke();
     c2.fillStyle = '#111';
-    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; c2.beginPath(); c2.arc(64 + Math.sin(a) * 44, 64 - Math.cos(a) * 44, 3.5, 0, 7); c2.fill(); }
-    // agujas según cadena "H:MM" o "3:33"
-    const m = /(\d+):(\d+)/.exec(timeStr); let ha = 0, ma = 0;
-    if (m) { const hh = parseInt(m[1]) % 12, mm = parseInt(m[2]); ha = (hh + mm / 60) / 12 * Math.PI * 2; ma = mm / 60 * Math.PI * 2; }
-    c2.strokeStyle = macabra ? '#7a1010' : '#222'; c2.lineWidth = 5; c2.beginPath(); c2.moveTo(64, 64); c2.lineTo(64 + Math.sin(ha) * 24, 64 - Math.cos(ha) * 24); c2.stroke();
-    c2.lineWidth = 3; c2.beginPath(); c2.moveTo(64, 64); c2.lineTo(64 + Math.sin(ma) * 36, 64 - Math.cos(ma) * 36); c2.stroke();
-    if (macabra) { c2.fillStyle = 'rgba(122,16,16,.5)'; c2.font = 'bold 20px monospace'; c2.textAlign = 'center'; c2.fillText(timeStr, 64, 118); }
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * Math.PI * 2;
+      const big = i % 3 === 0;
+      c2.beginPath(); c2.arc(128 + Math.sin(a) * 90, 128 - Math.cos(a) * 90, big ? 7 : 4, 0, 7); c2.fill();
+    }
+    // marcas de minutos
+    c2.fillStyle = macabra ? '#4a3828' : '#8a8070';
+    for (let i = 0; i < 60; i++) { const a = i / 60 * Math.PI * 2; c2.fillRect(128 + Math.sin(a) * 101 - 1, 128 - Math.cos(a) * 101 - 1, 2, 2); }
+    if (macabra) { c2.fillStyle = 'rgba(122,16,16,.75)'; c2.font = 'bold 34px monospace'; c2.textAlign = 'center'; c2.fillText(timeStr, 128, 242); }
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-    const body = new THREE.Mesh(new THREE.BoxGeometry(size, size, .06), this.plainMat(macabra ? 0x241a14 : 0x6a5a40));
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(size * .86, size * .86), new THREE.MeshBasicMaterial({ map: tex }));
-    face.position.z = .035;
+    const body = new THREE.Mesh(new THREE.BoxGeometry(size, size, .07), this.plainMat(macabra ? 0x241a14 : 0x6a5a40));
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(size * .92, size * .92), new THREE.MeshBasicMaterial({ map: tex }));
+    face.position.z = .04;
     body.add(face);
+    // MANILLAS como meshes independientes (giran al acercarse)
+    const mkHand = (len, w, col) => {
+      const g = new THREE.Group();
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, len, .015), new THREE.MeshBasicMaterial({ color: col }));
+      m.position.y = len / 2;
+      g.add(m); g.position.z = .06;
+      body.add(g);
+      return g;
+    };
+    const hourHand = mkHand(size * .21, size * .045, macabra ? 0x7a1010 : 0x2a2a2a);
+    const minHand = mkHand(size * .33, size * .03, macabra ? 0x5a0c0c : 0x111111);
+    const pivot = new THREE.Mesh(new THREE.CircleGeometry(size * .025, 10), new THREE.MeshBasicMaterial({ color: macabra ? 0x7a1010 : 0x333333 }));
+    pivot.position.z = .075; body.add(pivot);
+    // ángulo inicial según "H:MM"
+    const mmatch = /(\d+):(\d+)/.exec(timeStr);
+    let hAng = 0, mAng = 0, paused = !!(Game.flags.relojParado || macabra);
+    if (mmatch) {
+      const hh = parseInt(mmatch[1]) % 12, mm = parseInt(mmatch[2]);
+      hAng = -(hh + mm / 60) / 12 * Math.PI * 2;
+      mAng = -mm / 60 * Math.PI * 2;
+    }
+    hourHand.rotation.z = hAng; minHand.rotation.z = mAng;
+    // animación al acercarse (ver World.update): las manillas avanzan visiblemente
+    body.userData.clockAnim = (dt) => {
+      const spin = paused ? dt * 2.6 : dt * 1.1;           // parado/macabro: giran solas más rápido (inquietante)
+      minHand.rotation.z -= spin;
+      hourHand.rotation.z -= spin / 12;
+    };
     body.position.set(x, y, z); body.rotation.y = ry;
     this.houseGroup.add(body);
     this.clockMeshes.push(body);
@@ -1779,8 +1813,32 @@ const World = {
   window(x, y, z, ry) {
     const mac = Game.phase === 'macabra';
     const grp = new THREE.Group();
+    // ── EXTERIOR VISIBLE: bosque en un plano lejano (según día: 1=amanecer/día, resto=noche) ──
+    const ext = this.makeForestCanvas();
+    const forest = new THREE.Mesh(new THREE.PlaneGeometry(9, 6),
+      new THREE.MeshBasicMaterial({ map: ext.tex, transparent: true }));
+    forest.position.set(0, .3, -7.5);   // 7.5 m tras la ventana (local -Z = hacia fuera)
+    grp.add(forest);
+    // hierba animada delante del bosque (varios mechones con sway por viento)
+    const grassBlades = [];
+    const gmat = this.plainMat(mac ? 0x2a2a1c : 0x3e6b30);
+    for (let i = 0; i < 26; i++) {
+      const bl = new THREE.Mesh(new THREE.PlaneGeometry(.09, .4 + Math.random() * .3), gmat.clone());
+      bl.material.side = THREE.DoubleSide;
+      const gx = -4 + Math.random() * 8, gz = -3.2 - Math.random() * 3.6;
+      bl.position.set(gx, -1.35 + Math.random() * .25, gz);
+      bl.rotation.y = Math.random() * Math.PI;
+      grp.add(bl);
+      grassBlades.push({ m: bl, ph: Math.random() * 7 });
+    }
+    this.tweens.push((dt, t) => {
+      for (const g of grassBlades) {
+        g.m.rotation.z = Math.sin(t * 1.7 + g.ph) * .22 + Math.sin(t * 3.1 + g.ph * 2) * .08;
+      }
+    });
+    // ── cristal semitransparente (se ve el bosque a través) ──
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.4),
-      new THREE.MeshBasicMaterial({ color: mac ? 0x0a0406 : 0x141c2e }));
+      new THREE.MeshBasicMaterial({ color: mac ? 0x180a10 : 0xa8c4d8, transparent: true, opacity: mac ? .35 : .16 }));
     grp.add(glass);
     const frameMat = this.plainMat(mac ? 0x181008 : 0x8a7a5e);
     const fm = (w, h, px, py) => { const f = new THREE.Mesh(new THREE.BoxGeometry(w, h, .05), frameMat); f.position.set(px, py, .02); grp.add(f); };
@@ -1791,6 +1849,69 @@ const World = {
     grp.position.set(x, y, z); grp.rotation.y = ry;
     this.houseGroup.add(grp);
     return grp;
+  },
+
+  /** Canvas del bosque exterior (día 1: luz de día; después: noche; macabra: bosque muerto). */
+  makeForestCanvas() {
+    const mac = Game.phase === 'macabra';
+    const night = Game.day >= 2;
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 341;
+    const c = cv.getContext('2d');
+    // cielo
+    if (mac) {
+      const g1 = c.createLinearGradient(0, 0, 0, 341); g1.addColorStop(0, '#0a0306'); g1.addColorStop(1, '#1a0808');
+      c.fillStyle = g1; c.fillRect(0, 0, 512, 341);
+    } else if (night) {
+      const g1 = c.createLinearGradient(0, 0, 0, 341); g1.addColorStop(0, '#060913'); g1.addColorStop(.7, '#0c1424'); g1.addColorStop(1, '#101a2c');
+      c.fillStyle = g1; c.fillRect(0, 0, 512, 341);
+      // luna + estrellas
+      c.fillStyle = '#e8e8d8'; c.beginPath(); c.arc(410, 60, 22, 0, 7); c.fill();
+      c.fillStyle = 'rgba(232,232,216,.9)';
+      for (let i = 0; i < 60; i++) { c.fillRect(Math.random() * 512, Math.random() * 150, 1.6, 1.6); }
+    } else {
+      const g1 = c.createLinearGradient(0, 0, 0, 341); g1.addColorStop(0, '#7ab8e8'); g1.addColorStop(.6, '#a8d0e8'); g1.addColorStop(1, '#c9e2d8');
+      c.fillStyle = g1; c.fillRect(0, 0, 512, 341);
+      // nubes suaves
+      c.fillStyle = 'rgba(255,255,255,.75)';
+      for (let i = 0; i < 6; i++) { const cx = Math.random() * 512, cy = 30 + Math.random() * 70; for (let j = 0; j < 5; j++) { c.beginPath(); c.ellipse(cx + j * 18 - 36, cy + (j % 2) * 6, 26, 12, 0, 0, 7); c.fill(); } }
+      // sol
+      c.fillStyle = '#fff3c9'; c.beginPath(); c.arc(120, 70, 26, 0, 7); c.fill();
+    }
+    // suelo del bosque
+    c.fillStyle = mac ? '#140c08' : (night ? '#0a1410' : '#3e5a34');
+    c.fillRect(0, 210, 512, 131);
+    // árboles (troncos + copas), 3 filas para dar profundidad
+    const rows = [
+      { y: 205, s: .55, col: mac ? '#0f0a06' : (night ? '#0c1a12' : '#2e4a28'), alpha: .85 },
+      { y: 185, s: .8, col: mac ? '#160e08' : (night ? '#12241a' : '#386032'), alpha: .95 },
+      { y: 160, s: 1.1, col: mac ? '#1c120a' : (night ? '#18301f' : '#467a3c'), alpha: 1 },
+    ];
+    for (const r of rows) {
+      for (let i = 0; i < 10; i++) {
+        const tx = 15 + i * 52 + (Math.random() - .5) * 18;
+        const th = 95 * r.s, tw = 13 * r.s;
+        c.globalAlpha = r.alpha;
+        c.fillStyle = mac ? '#0a0705' : (night ? '#080c0a' : '#4a3826');
+        c.fillRect(tx - tw / 2, r.y - th, tw, th);        // tronco
+        c.fillStyle = r.col;
+        if (mac) {   // árboles muertos: ramas sin copa
+          c.strokeStyle = '#0a0705'; c.lineWidth = 4;
+          c.beginPath(); c.moveTo(tx, r.y - th * .8); c.lineTo(tx - 22 * r.s, r.y - th - 18); c.stroke();
+          c.beginPath(); c.moveTo(tx, r.y - th * .7); c.lineTo(tx + 24 * r.s, r.y - th - 8); c.stroke();
+        } else {     // copas
+          for (let b = 0; b < 3; b++) { c.beginPath(); c.ellipse(tx + (b - 1) * 16 * r.s, r.y - th - 12 * r.s + (b % 2) * 10, 26 * r.s, 30 * r.s, 0, 0, 7); c.fill(); }
+        }
+        c.globalAlpha = 1;
+      }
+    }
+    // niebla baja (macabra/noche)
+    if (mac || night) {
+      const gf = c.createLinearGradient(0, 180, 0, 341);
+      gf.addColorStop(0, 'rgba(0,0,0,0)'); gf.addColorStop(1, mac ? 'rgba(26,8,8,.55)' : 'rgba(10,16,28,.5)');
+      c.fillStyle = gf; c.fillRect(0, 180, 512, 161);
+    }
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    return { tex };
   },
 
   /** Puerta con hoja que gira (animación). */
@@ -1991,6 +2112,225 @@ const World = {
     return web;
   },
 
+  /** ESFERA DE PASO: teletransporte planta baja ↔ sótano (la escalera se derrumbó). */
+  portalSphere(x, y, z, id) {
+    const g = new THREE.Group();
+    const core = new THREE.Mesh(new THREE.SphereGeometry(.34, 16, 16),
+      new THREE.MeshBasicMaterial({ color: 0x8ac9ff, transparent: true, opacity: .55 }));
+    const halo = new THREE.Mesh(new THREE.SphereGeometry(.5, 16, 16),
+      new THREE.MeshBasicMaterial({ color: 0x4a8aff, transparent: true, opacity: .18 }));
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(.45, .55, .08, 14),
+      this.plainMat(Game.phase === 'macabra' ? 0x2a3038 : 0x3a4450));
+    base.position.y = .04;
+    g.add(core, halo, base);
+    g.position.set(x, y + 1.1, z);
+    // animación: flotar + latir (se procesa en update())
+    g.userData.portal = { t0: Math.random() * 7, core, halo };
+    this.tweens.push(dt => {
+      const p = g.userData.portal; p.t0 += dt;
+      g.position.y = y + 1.1 + Math.sin(p.t0 * 1.6) * .08;
+      const s = 1 + Math.sin(p.t0 * 2.4) * .06;
+      core.scale.setScalar(s); halo.scale.setScalar(1.05 + Math.sin(p.t0 * 2.4) * .08);
+      halo.rotation.y += dt * .6;
+    });
+    this.houseGroup.add(g);
+    addPickupHitbox(g, .8, 1.4, -.6);
+    this.makeInteractable(g, id, { promptKey: id === 'bajar_sotano' ? 'int_portal_down' : 'int_portal_up' });
+    return g;
+  },
+
+  /* ══ MOBILIARIO REALISTA (sustituye cajas simples) ══ */
+
+  /** Mesa realista: tablero con canto + 4 patas torneadas. */
+  table(x, y, z, w, h, d, mac, ry = 0) {
+    const g = new THREE.Group();
+    const wood = this.mat(mac ? 'madera_macabra' : 'madera', 1, 2, 1);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(w, .06, d), wood); top.position.y = h;
+    const apronW = w - .16, apronD = d - .16;
+    [[0, -.045, apronD / 2 - .03], [0, -.045, -apronD / 2 + .03]].forEach(([px, py, pz]) => {
+      const a = new THREE.Mesh(new THREE.BoxGeometry(apronW, .07, .04), wood); a.position.set(px, h + py - .05, pz); g.add(a);
+    });
+    [[apronW / 2 - .03, 0], [-apronW / 2 + .03, 0]].forEach(([px, pz]) => {
+      const a = new THREE.Mesh(new THREE.BoxGeometry(.04, .07, apronD), wood); a.position.set(px, h - .095, pz); g.add(a);
+    });
+    const legX = w / 2 - .09, legZ = d / 2 - .09;
+    [[-legX, -legZ], [legX, -legZ], [-legX, legZ], [legX, legZ]].forEach(([lx, lz]) => {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(.035, .045, h - .03, 8), wood);
+      leg.position.set(lx, (h - .03) / 2, lz); g.add(leg);
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(.1, .04, .1), wood); foot.position.set(lx, .02, lz); g.add(foot);
+    });
+    g.add(top);
+    if (mac) { g.rotation.z = .03; top.rotation.z = .012; }
+    g.position.set(x, y, z); g.rotation.y = ry;
+    this.houseGroup.add(g);
+    this.colliders.push(new THREE.Box3(new THREE.Vector3(x - w / 2, y, z - d / 2), new THREE.Vector3(x + w / 2, y + h + .06, z + d / 2)));
+    return g;
+  },
+
+  /** Sofá realista: base + cojines de asiento + respaldo con cojines + brazos. */
+  sofa(x, y, z, w, d, mac, ry = 0) {
+    const g = new THREE.Group();
+    const fabric = this.mat(mac ? 'tela_macabra' : 'tela', 1, 2, 1);
+    const fab2 = this.plainMat(mac ? 0x3a2a28 : 0x9c8470);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(w, .28, d), fabric); base.position.y = .3;
+    const back = new THREE.Mesh(new THREE.BoxGeometry(w, .55, .22), fabric); back.position.set(0, .62, -d / 2 + .11);
+    g.add(base, back);
+    [-w / 2 + .12, w / 2 - .12].forEach(ax => {
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(.22, .32, d), fabric); arm.position.set(ax, .58, 0); g.add(arm);
+    });
+    const seats = Math.max(2, Math.round(w / 1.1));
+    for (let i = 0; i < seats; i++) {
+      const cw = (w - .5) / seats - .03;
+      const cx = -w / 2 + .25 + cw / 2 + i * ((w - .5) / seats);
+      const cush = new THREE.Mesh(new THREE.BoxGeometry(cw, .13, d - .32), fab2); cush.position.set(cx, .5, .04); g.add(cush);
+      const backC = new THREE.Mesh(new THREE.BoxGeometry(cw, .34, .12), fab2); backC.position.set(cx, .72, -d / 2 + .2); backC.rotation.x = -.12; g.add(backC);
+    }
+    if (mac) { g.rotation.z = .05; g.position.y = y + .05; }
+    g.position.x = x; g.position.z = z; g.rotation.y = ry;
+    this.houseGroup.add(g);
+    this.colliders.push(new THREE.Box3(new THREE.Vector3(x - w / 2, y, z - d / 2), new THREE.Vector3(x + w / 2, y + .9, z + d / 2)));
+    return g;
+  },
+
+  /** Cama realista: somier + colchón + cabecero + almohadas + manta. */
+  bedReal(x, y, z, w, d, mac, interactId) {
+    const g = new THREE.Group();
+    const wood = this.mat(mac ? 'madera_macabra' : 'madera', 1, 2, 1);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(w, .22, d), wood); frame.position.y = .22;
+    const head = new THREE.Mesh(new THREE.BoxGeometry(w, .8, .08), wood); head.position.set(0, .55, -d / 2 + .04);
+    g.add(frame, head);
+    [-w / 2 + .08, w / 2 - .08].forEach(ax => {
+      [-d / 2 + .08, d / 2 - .08].forEach(az => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(.07, .22, .07), wood); leg.position.set(ax, .11, az); g.add(leg);
+      });
+    });
+    const matt = new THREE.Mesh(new THREE.BoxGeometry(w - .1, .18, d - .12), this.plainMat(mac ? 0x4a3a36 : 0xe8e2d0));
+    matt.position.y = .42; g.add(matt);
+    if (!mac) {
+      [-w / 4 + .05, w / 4 - .05].forEach(px => {
+        const pil = new THREE.Mesh(new THREE.BoxGeometry(.5, .1, .32), this.plainMat(0xf5f2e8));
+        pil.position.set(px, .56, -d / 2 + .28); pil.rotation.x = -.08; g.add(pil);
+      });
+      const blank = new THREE.Mesh(new THREE.BoxGeometry(w - .06, .06, d * .55), this.plainMat(0x8a5a4a));
+      blank.position.set(0, .53, d / 4 + .06); g.add(blank);
+    } else {
+      const sheet = new THREE.Mesh(new THREE.BoxGeometry(w - .08, .05, d - .14), this.plainMat(0x5a4a46));
+      sheet.position.y = .52; sheet.rotation.z = .04; g.add(sheet);   // sábana revuelta
+    }
+    g.position.set(x, y, z);
+    this.houseGroup.add(g);
+    this.colliders.push(new THREE.Box3(new THREE.Vector3(x - w / 2, y, z - d / 2), new THREE.Vector3(x + w / 2, y + .62, z + d / 2)));
+    if (interactId) this.makeInteractable(g, interactId, { promptKey: 'int_cama' });
+    return g;
+  },
+
+  /** Armario/estantería con puertas y tiradores. */
+  wardrobe(x, y, z, w, h, d, mac, ry = 0) {
+    const g = new THREE.Group();
+    const wood = this.mat(mac ? 'madera_macabra' : 'madera', 1, 1, 2);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wood); body.position.y = h / 2;
+    g.add(body);
+    const doorW = w / 2 - .02;
+    [-w / 4 - .01, w / 4 + .01].forEach(dx => {
+      const door = new THREE.Mesh(new THREE.BoxGeometry(doorW, h - .1, .03), this.mat(mac ? 'madera_macabra' : 'madera', 1, 1, 1));
+      door.position.set(dx, h / 2, d / 2 + .015);
+      if (mac && Math.random() < .5) door.rotation.x = .18;   // puerta torcida
+      g.add(door);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(.03, 8, 8), this.plainMat(mac ? 0x241f18 : 0xc9a227));
+      knob.position.set(dx + (dx < 0 ? doorW / 2 - .06 : -doorW / 2 + .06), h / 2, d / 2 + .05);
+      g.add(knob);
+    });
+    g.position.set(x, y, z); g.rotation.y = ry;
+    this.houseGroup.add(g);
+    const horiz = Math.abs(Math.sin(ry)) > .7;
+    this.colliders.push(horiz
+      ? new THREE.Box3(new THREE.Vector3(x - d / 2, y, z - w / 2), new THREE.Vector3(x + d / 2, y + h, z + w / 2))
+      : new THREE.Box3(new THREE.Vector3(x - w / 2, y, z - d / 2), new THREE.Vector3(x + w / 2, y + h, z + d / 2)));
+    return g;
+  },
+
+  /** Nevera con congelador, manetas y notas. */
+  fridge(x, y, z, mac, ry = 0) {
+    const g = new THREE.Group();
+    const met = this.plainMat(mac ? 0x4a4038 : 0xc8ccd0);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(.85, 1.9, .8), met); body.position.y = .95;
+    const line = new THREE.Mesh(new THREE.BoxGeometry(.86, .02, .81), this.plainMat(mac ? 0x2a241c : 0x8a9096));
+    line.position.y = 1.28; g.add(body, line);
+    [-.32, .32].forEach(hx => {
+      const handle = new THREE.Mesh(new THREE.BoxGeometry(.05, hx > 0 ? .5 : .28, .05), this.plainMat(mac ? 0x241f18 : 0x6a7078));
+      handle.position.set(hx, hx > 0 ? .95 : 1.5, .43); g.add(handle);
+    });
+    if (mac) { body.rotation.z = .04; }
+    g.position.set(x, y, z); g.rotation.y = ry;
+    this.houseGroup.add(g);
+    this.colliders.push(new THREE.Box3(new THREE.Vector3(x - .45, y, z - .45), new THREE.Vector3(x + .45, y + 1.95, z + .45)));
+    return g;
+  },
+
+  /** Espejo con reflejo: silueta del jugador que aparece al acercarse (<2.5 m),
+   *  se desplaza según la posición lateral del jugador y se ve borrosa (no total claridad). */
+  mirrorWithReflection(x, y, z, ry, w, h, mac, interactId, broken) {
+    const g = new THREE.Group();
+    // marco
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(w + .12, h + .12, .06), this.plainMat(mac ? 0x1c1512 : 0x4a3b28));
+    g.add(frame);
+    // superficie: canvas dinámico (bruma + silueta)
+    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 160;
+    const c2 = cv.getContext('2d');
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const surf = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex }));
+    surf.position.z = .035; g.add(surf);
+    const draw = (proximity, lateral) => {   // 0..1 cercanía, -1..1 offset lateral
+      // fondo: bruma metálica
+      const grad = c2.createLinearGradient(0, 0, 128, 160);
+      grad.addColorStop(0, mac ? '#20242a' : '#9aa8b4'); grad.addColorStop(.5, mac ? '#171b20' : '#b8c4cc'); grad.addColorStop(1, mac ? '#101318' : '#8a98a4');
+      c2.fillStyle = grad; c2.fillRect(0, 0, 128, 160);
+      // veta del espejo
+      c2.strokeStyle = 'rgba(255,255,255,.08)'; c2.lineWidth = 14;
+      c2.beginPath(); c2.moveTo(30, 0); c2.lineTo(80, 160); c2.stroke();
+      // silueta del jugador (opacidad según cercanía; se desplaza con la posición real)
+      const cx = 64 + lateral * 34;
+      const a = proximity * (mac ? .8 : .55);
+      if (a > .02) {
+        c2.save();
+        c2.filter = 'blur(3px)';   // sin total claridad
+        c2.fillStyle = `rgba(${mac ? '12,10,14' : '30,36,44'},${a})`;
+        // cabeza
+        c2.beginPath(); c2.arc(cx, 48, 14, 0, 7); c2.fill();
+        // hombros/cuerpo
+        c2.beginPath(); c2.moveTo(cx - 20, 160); c2.quadraticCurveTo(cx - 22, 78, cx, 66);
+        c2.quadraticCurveTo(cx + 22, 78, cx + 20, 160); c2.closePath(); c2.fill();
+        c2.restore();
+      }
+      if (broken) {   // grietas
+        c2.strokeStyle = 'rgba(230,235,240,.85)'; c2.lineWidth = 2;
+        c2.beginPath(); c2.moveTo(64, 10);
+        c2.lineTo(50, 55); c2.lineTo(70, 80); c2.lineTo(55, 120); c2.stroke();
+        [[64, 10], [50, 55], [70, 80]].forEach(([qx, qy]) => {
+          c2.beginPath(); c2.moveTo(qx, qy); c2.lineTo(qx + (Math.random() - .5) * 40, qy + (Math.random() - .5) * 40); c2.stroke();
+        });
+      }
+      tex.needsUpdate = true;
+    };
+    draw(0, 0);
+    g.position.set(x, y, z); g.rotation.y = ry;
+    this.houseGroup.add(g);
+    if (interactId) this.makeInteractable(g, interactId, { promptKey: 'int_espejo' });
+    // animar reflejo: cercanía + lateral según el jugador
+    const wp = new (this.scene.position.constructor)();
+    this.tweens.push((dt) => {
+      g.getWorldPosition(wp);
+      const d = wp.distanceTo(Player.pos);
+      const prox = Math.max(0, Math.min(1, 1 - (d - .8) / 1.9));
+      // lateral: componente del vector jugador→espejo en el eje X local del espejo
+      const right = new (this.scene.position.constructor)(Math.cos(ry), 0, -Math.sin(ry));
+      const toM = new (this.scene.position.constructor)().subVectors(wp, Player.pos);
+      const lat = Math.max(-1, Math.min(1, toM.dot(right) / 1.6));
+      draw(prox, lat);
+    });
+    return g;
+  },
+
   /** Frutero (bol + frutas); macabra: podrido y volcado. */
   fruitBowl(x, y, z, mac) {
     const g = new THREE.Group();
@@ -2016,10 +2356,9 @@ const World = {
     const floorTex = mac ? 'suelo_macabra' : 'suelo';
     const wallUp = mac ? 'pared_macabra' : 'pared';
 
-    /* ── Losa planta baja (y top 0) con hueco del hueco de escalera del sótano (x 6.5..8, z -6..-2.8) ── */
-    // tiles explícitos:
-    this.box(-0.75, -0.2, 0, 14.5, 0.2, 12, this.mat(floorTex, 1, 7, 6));   // x -8..6.5 completo
-    this.box(7.25, -0.2, 1.6, 1.5, 0.2, 7.6, this.mat(floorTex, 1, 1, 4));  // x 6.5..8, z -2.8..6
+    /* ── Losa planta baja (y top 0) — SÓLIDA: el hueco de la escalera del sótano se rellenó.
+       El acceso al sótano es la ESFERA DE PASO que hay tras la puerta tablada (puzle 1). ── */
+    this.box(0, -0.2, 0, 16, 0.2, 12, this.mat(floorTex, 1, 8, 6));
 
     /* ── Losa planta 1 (y top 3.2) con hueco sobre escalera de subida (x 6.2..8, z -1.2..2.5) ── */
     this.box(-0.9, 3.0, 0, 14.2, 0.2, 12, this.mat(floorTex, 1, 7, 6));     // x -8..6.2
@@ -2036,19 +2375,18 @@ const World = {
 
     /* ── Escalera de subida p0→p1 (recibidor, lado este): 16 peldaños, sube hacia el norte ── */
     this.stairs(7.1, 2.3, 0, -1, 16, 0.2, 0.2, 1.5, 0, mac ? 'madera_macabra' : 'madera', null);
-    // barandilla en p1 alrededor del hueco (no en la boca de la escalera)
+    // rellano que conecta el último peldaño (z≈-0.8) con la losa P1 (z<-1.2): cierra el gap de caída
+    this.box(7.1, 2.9, -1.05, 1.7, 0.3, 0.55, this.mat(mac ? 'madera_macabra' : 'madera', 1, 1, 1));
+    // barandilla en p1 alrededor del hueco (oeste y sur)
     this.box(6.2, 3.2, 0.65, 0.12, 1.0, 3.7, this.mat(mac ? 'madera_macabra' : 'madera', 1, 1, 2));
     this.box(7.1, 3.2, 2.5, 1.9, 1.0, 0.12, this.mat(mac ? 'madera_macabra' : 'madera', 1, 1, 2));
 
-    /* ── Escalera de bajada p0→sótano (hueco noreste): 16 peldaños, baja hacia el sur ── */
-    // puerta en muro norte z=-6 con hueco x 6.6..7.7; tras ella, peldaños descienden de z=-5.7 a z=-3.2
-    this.stairs(7.15, -5.7, 0, 1, 16, 0.1875, 0.156, 1.3, -3.0, mac ? 'piedra_macabra' : 'piedra', null);
-    // muros del hueco (cierran el hueco por el sur y el oeste, de sótano a planta baja)
-    // el muro sur (z=-2.95) lleva el HUECO DE LA PUERTA (x 6.6..7.7 hasta 2.4) y dintel encima
+    /* ── Acceso al sótano: la escalera se derrumbó; ahora una ESFERA DE PASO (tras la puerta) ──
+       La puerta del sótano está en el muro del fondo del pasillo noreste (x 6.6..7.7, z=-2.95).
+       El hueco de la escalera vieja se rellenó con suelo: no hay forma de caerse. */
+    // muro del pasillito que enmarca la puerta (cierra el antiguo hueco por oeste y sur)
     this.box(6.35, -3.2, -4.4, 0.3, 6.4, 3.2, this.mat(mac ? 'pared_macabra' : 'pared', 1, 1, 3));
-    this.box(6.35, -3.2, -2.95, 0.3, 6.4, 0.32, this.mat(mac ? 'pared_macabra' : 'pared', 1, 1, 3), { collide: false }); // jamba izq fina
-    this.box(7.83, -3.2, -2.95, 0.3, 6.4, 0.32, this.mat(mac ? 'pared_macabra' : 'pared', 1, 1, 3), { collide: false }); // jamba der fina
-    this.box(7.15, 2.4, -2.95, 1.66, .8, 0.3, this.mat(mac ? 'pared_macabra' : 'pared', 1, 1, 3)); // dintel sobre la puerta (y 2.4..3.2), hueco libre debajo
+    this.box(7.15, 2.4, -2.95, 1.66, .8, 0.3, this.mat(mac ? 'pared_macabra' : 'pared', 1, 1, 3)); // dintel sobre la puerta (y 2.4..3.2)
   },
 
   /* ══ PLANTA BAJA ══ */
@@ -2077,13 +2415,11 @@ const World = {
 
     /* ── SALA DE ESTAR (x -8..-3, z -1..6) ── */
     const subtle = Game.flags.d2Sutil && !mac;
-    const sofa = this.box(-5.2, 0, 4.6, 2.4, .75, 1.0, this.mat(mac ? 'tela_macabra' : 'tela', 1, 3, 1));
-    this.box(-5.2, .75, 4.6 - .18, 2.4, .5, .25, this.mat(mac ? 'tela_macabra' : 'tela', 1, 3, 1), { collide: false });
+    this.sofa(-5.2, 0, 4.6, 2.4, 1.0, mac);
     // sillón girado (cambio sutil día 2 / volcado en macabra)
-    const sillita = this.box(subtle ? -3.9 : -7.2, 0, subtle ? 1.2 : 2.4, 1.0, .8, .95, this.mat(mac ? 'tela_macabra' : 'tela', 1, 1, 1));
-    if (mac) { sillita.rotation.z = Math.PI * .85; sillita.position.y = .35; }
+    this.sofa(subtle ? -3.9 : -7.2, 0, subtle ? 1.2 : 2.4, 1.0, .95, mac, subtle ? .4 : 0);
     // mesa de centro — se mueve en día 2 sutil
-    this.box(subtle ? -6.9 : -5.3, 0, subtle ? 4.7 : 2.6, 1.3, .5, .8, this.mat(WOOD, 1, 1, 1));
+    this.table(subtle ? -6.9 : -5.3, 0, subtle ? 4.7 : 2.6, 1.3, .5, .8, mac);
     // TV
     this.box(-7.55, .55, 2.6, .3, .9, 1.5, this.mat(MET, 1, 1, 1));
     this.makeInteractable(this.houseGroup.children[this.houseGroup.children.length - 1], 'tv', { promptKey: 'int_tv' });
@@ -2105,8 +2441,8 @@ const World = {
     // LÁMPARA DE PIE junto al sofá
     this.floorLamp(-3.6, 0, 4.9, mac);
     this.floorLamp(-7.5, 0, .1, mac);
-    // MESITA AUXILIAR con frutero
-    this.box(subtle ? -4.0 : -4.2, 0, subtle ? 2.0 : 1.8, .6, .55, .6, this.mat(WOOD, 1, 1, 1));
+    // MESITA AUXILIAR con frutero (mesa realista pequeña)
+    this.table(subtle ? -4.0 : -4.2, 0, subtle ? 2.0 : 1.8, .6, .52, .6, mac);
     this.fruitBowl(subtle ? -4.0 : -4.2, .55, subtle ? 2.0 : 1.8, mac);
     // plantas grandes
     this.plant(-3.6, 0, 5.5, 1.25, mac);
@@ -2132,7 +2468,7 @@ const World = {
     if (mac) { this.cobweb(-7.8, 2.75, 5.6, Math.PI / 2.2); this.cobweb(-3.25, 2.75, 5.6, -Math.PI / 2.2); this.cobweb(-7.8, 2.6, -.7, Math.PI / 2.4); }
 
     /* ── COCINA (x -8..-3, z -6..-1) ── */
-    this.box(-7.5, 0, -5.3, .9, 1.9, .9, this.mat(MET, 1, 1, 2));                 // nevera
+    this.fridge(-7.5, 0, -5.3, mac);                                                // nevera realista
     this.box(-6.2, 0, -5.55, 3.4, .95, .7, this.mat(MET, 1, 3, 1));                // encimera: fogón + fregadero
     // FOGÓN (interactuable)
     const fogon = this.box(-6.9, .95, -5.55, .8, .08, .5, this.plainMat(mac ? 0x3a1008 : 0x444444), { collide: false });
@@ -2143,7 +2479,7 @@ const World = {
     addPickupHitbox(grifo, .7, .35);
     this.makeInteractable(grifo, 'grifo', { promptKey: 'int_grifo' });
     this.box(-4.2, 0, -5.6, 1.6, 2.2, .5, this.mat(WOOD, 1, 2, 2));                // armarios
-    this.box(-5.2, 0, -2.6, 1.5, .8, .9, this.mat(WOOD, 1, 1, 1));                 // mesa cocina
+    this.table(-5.2, 0, -2.6, 1.5, .78, .9, mac);                                  // mesa cocina realista
     // sillas de la mesa de cocina (macabras: volcadas)
     this.chair(-4.5, 0, -1.7, Math.PI, mac);
     this.chair(-6.2, 0, -3.5, 0, mac);
@@ -2167,17 +2503,17 @@ const World = {
       const cn = cvn.getContext('2d'); cn.fillStyle = '#d8d2c4'; cn.fillRect(0, 0, 32, 32);
       cn.fillStyle = '#c9a227'; cn.fillRect(4, 8, 24, 12);
       const note = new THREE.Mesh(new THREE.PlaneGeometry(.22, .16), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cvn) }));
-      note.position.set(-7.03, 1.5, -5.3); note.rotation.y = Math.PI / 2; this.houseGroup.add(note);
+      note.position.set(-7.07, 1.5, -5.3); note.rotation.y = Math.PI / 2; this.houseGroup.add(note);
     } else {
       const stain = new THREE.Mesh(new THREE.CircleGeometry(.25, 10), new THREE.MeshBasicMaterial({ color: 0x2a0f08 }));
-      stain.position.set(-7.03, 1.2, -5.3); stain.rotation.y = Math.PI / 2; this.houseGroup.add(stain);
+      stain.position.set(-7.07, 1.2, -5.3); stain.rotation.y = Math.PI / 2; this.houseGroup.add(stain);
     }
     // telaraña cocina (macabra)
     if (mac) this.cobweb(-7.8, 2.7, -1.1, Math.PI / 2.3);
     // VASO (día 1, tarea 1): en la mesa de la cocina, visible solo día 1
     if (Game.day === 1 && !Game.flags.vasoCogido) {
       const vasoM = new THREE.Mesh(new THREE.CylinderGeometry(.05, .04, .14, 10), this.plainMat(mac ? 0x3a3030 : 0xcfe8f0));
-      vasoM.position.set(-5.2, .95, -2.6);
+      vasoM.position.set(-5.2, .87, -2.6);   // sobre el tablero de la mesa (y .78 + .06 + media altura del vaso)
       const vasoGrp = new THREE.Group();
       vasoGrp.position.copy(vasoM.position);
       vasoM.position.set(0, 0, 0);
@@ -2199,21 +2535,17 @@ const World = {
     }
     // alfombrilla frente al lavabo
     this.rug(6.4, 0, 4.9, .9, .6, 0xa89a80, mac);
-    // estantería con botes (bonita) / rota (macabra)
+    // estantería con botes (bonita) / rota (macabra) — pegada al muro este, sin penetrar
     if (!mac) {
-      this.box(7.75, 0, 5.4, .35, 1.5, .5, this.mat(WOOD, 1, 1, 2));
-      [[7.75, 1.0, 5.3, 0x8ab0c9], [7.75, 1.4, 5.45, 0xc9a2a2], [7.75, 1.15, 5.55, 0xd8d2c4]].forEach(([bx, by, bz, col]) => {
+      this.box(7.6, 0, 5.4, .35, 1.5, .5, this.mat(WOOD, 1, 1, 2));
+      [[7.6, 1.0, 5.3, 0x8ab0c9], [7.6, 1.4, 5.45, 0xc9a2a2], [7.6, 1.15, 5.55, 0xd8d2c4]].forEach(([bx, by, bz, col]) => {
         const b = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .16, 8), this.plainMat(col)); b.position.set(bx, by, bz); this.houseGroup.add(b);
       });
     } else {
       const broken = this.box(7.7, 0, 5.3, .35, .3, .5, this.mat('madera_macabra', 1, 1, 1)); broken.rotation.z = .2;
     }
-    // ESPEJO 1 sobre el lavabo (interactuable: romper → nota)
-    const espejoMat = (Game.puzzles.p2 || mac) ? Tex.make('espejo_roto') : Tex.make('espejo');
-    const espejo = new THREE.Mesh(new THREE.PlaneGeometry(.9, 1.1), new THREE.MeshBasicMaterial({ map: espejoMat }));
-    espejo.position.set(5.0, 1.75, 5.82); espejo.rotation.y = Math.PI;
-    this.houseGroup.add(espejo);
-    this.makeInteractable(espejo, 'espejo1', { promptKey: 'int_espejo' });
+    // ESPEJO 1 sobre el lavabo (interactuable: romper → nota; refleja tu silueta)
+    this.mirrorWithReflection(5.0, 1.75, 5.78, Math.PI, .9, 1.1, mac, 'espejo1', !!(Game.puzzles.p2 || mac));
     this.clock(7.82, 2.1, 4.7, -Math.PI / 2, .55, Game.flags.relojParado ? '3:33' : '10:12', mac, 'reloj_bano1');
 
     /* ── RECIBIDOR: puerta principal + mesa comedor ── */
@@ -2228,16 +2560,16 @@ const World = {
     } else {
       this.makeInteractable(frontDoor, 'puerta_principal', { promptKey: 'int_puerta' });
     }
-    // mesa del comedor (en recibidor; se mueve sutilmente día 2)
-    this.box(subtle ? 1.2 : 0, 0, subtle ? 1.4 : .2, 1.8, .8, 1.1, this.mat(WOOD, 1, 2, 1));
+    // mesa del comedor (en recibidor; se mueve sutilmente día 2) — realista
+    this.table(subtle ? 1.2 : 0, 0, subtle ? 1.4 : .2, 1.8, .76, 1.1, mac);
     // frutero y dos velas sobre la mesa del comedor
-    this.fruitBowl(subtle ? 1.2 : 0, .8, subtle ? 1.4 : .2, mac);
+    this.fruitBowl(subtle ? 1.2 : 0, .82, subtle ? 1.4 : .2, mac);
     if (!mac) {
       [[-.5, -.2], [.5, .3]].forEach(([cx, cz]) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(.035, .045, .14, 8), this.plainMat(0xd8d2c4)); c.position.set((subtle ? 1.2 : 0) + cx, .89, (subtle ? 1.4 : .2) + cz); this.houseGroup.add(c); });
     }
-    // sillas del comedor
+    // sillas del comedor (pegadas a la mesa, sin tocar paredes ni puertas)
     this.chair(subtle ? 2.3 : 1.1, 0, subtle ? 2.6 : 1.5, -2.2, mac);
-    this.chair(subtle ? 2.3 : 1.1, 0, subtle ? .2 : -1.1, 2.2, mac);
+    this.chair(subtle ? 0.1 : -1.2, 0, subtle ? .2 : -.2, 2.2, mac);
     // macetas junto a la entrada
     [-1.6, 1.6].forEach(px => { const pot = new THREE.Mesh(new THREE.CylinderGeometry(.22, .16, .4, 8), this.plainMat(mac ? 0x3a2a1a : 0x8a5a3c)); pot.position.set(px, .2, 5.3); this.houseGroup.add(pot); });
     // plantas junto a la puerta principal (macetas grandes)
@@ -2261,16 +2593,17 @@ const World = {
     // telarañas recibidor (macabra)
     if (mac) { this.cobweb(-3.3, 2.75, 5.55, -Math.PI / 2.3); this.cobweb(3.3, 2.75, 5.55, Math.PI / 2.3); }
 
-    /* PUERTA DEL SÓTANO: hoja simple centrada en el hueco (z=-2.95, x 6.6..7.7), con tablones hasta puzle 1 */
+    /* PUERTA DEL SÓTANO (hueco x 6.6..7.7, z=-2.95): tablones hasta puzle 1; tras ella, la ESFERA DE PASO */
     if (!Game.puzzles.p1) {
       // puerta cerrada + tablones encima (los tablones son el interactuable)
-      this.box(7.2, 0, -2.95, 1.15, 2.3, .09, this.mat(mac ? 'madera_macabra' : 'madera', 1, 1, 2), { collide: false });
+      this.box(7.2, 0, -2.95, 1.15, 2.3, .09, this.mat(mac ? 'madera_macabra' : 'madera', 1, 1, 2), { collide: true });
       const b2 = this.boards(7.2, 0, -2.72, 0);   // tablas a y .35..2.2
       this.makeInteractable(b2, 'sotano', { promptKey: 'int_tablones' });
     } else {
-      const leaf = this.box(7.2, 0, -3.6, 1.15, 2.3, .09, this.mat(mac ? 'madera_macabra' : 'madera', 1, 1, 2), { collide: false }); // abierta, apartada
-      leaf.rotation.y = 0.5;
-      // sin interactuable: acceso libre
+      // puerta abierta + ESFERA DE PASO al sótano (bajar) en el pequeño recibidor tras la puerta
+      this.box(7.2, 0, -3.6, 1.15, 2.3, .09, this.mat(mac ? 'madera_macabra' : 'madera', 1, 1, 2), { collide: false });
+      this.houseGroup.children[this.houseGroup.children.length - 1].rotation.y = 0.5;
+      this.portalSphere(7.2, .05, -4.3, 'bajar_sotano');
     }
   },
 
@@ -2301,20 +2634,19 @@ const World = {
     this.window(8, 4.9, 1.5, -Math.PI / 2);
 
     /* ── DORMITORIO PRINCIPAL (x -8..-3, z -1..6) ── */
-    const cama = this.box(-6.4, 3.2, 3.8, 2.2, .65, 1.6, this.mat(mac ? 'tela_macabra' : 'tela', 1, 2, 2));
-    this.makeInteractable(cama, 'cama', { promptKey: 'int_cama' });
-    this.box(-7.6, 3.2, 3.8, .8, .55, .8, this.mat(WOOD, 1, 1, 1));                 // mesita
+    this.bedReal(-6.4, 3.2, 3.8, 2.2, 1.6, mac, 'cama');
+    this.table(-7.6, 3.2, 3.8, .8, .5, .8, mac);                                    // mesita realista
     const lamp = new THREE.Mesh(new THREE.ConeGeometry(.22, .35, 8), this.plainMat(mac ? 0x2a2018 : 0xd8c9a0));
-    lamp.position.set(-7.6, 3.75, 3.8); this.houseGroup.add(lamp);
-    if (!mac) { const bulb = new THREE.Mesh(new THREE.SphereGeometry(.05, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffe8b0 })); bulb.position.set(-7.6, 3.7, 3.8); this.houseGroup.add(bulb); }
-    this.box(-7.6, 3.2, .8, 1.4, 2.3, 1.0, this.mat(WOOD, 1, 1, 2));                // armario ropero
+    lamp.position.set(-7.6, 3.72, 3.8); this.houseGroup.add(lamp);
+    if (!mac) { const bulb = new THREE.Mesh(new THREE.SphereGeometry(.05, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffe8b0 })); bulb.position.set(-7.6, 3.67, 3.8); this.houseGroup.add(bulb); }
+    this.wardrobe(-7.6, 3.2, .8, 1.4, 2.3, 1.0, mac);                               // armario ropero realista
     // RELOJ de mesita
-    this.clock(-7.6, 4.05, 3.8, Math.PI / 2, .4, Game.flags.relojParado ? '3:33' : '10:12', mac, 'reloj_mesita');
+    this.clock(-7.6, 4.0, 3.55, Math.PI / 2, .4, Game.flags.relojParado ? '3:33' : '10:12', mac, 'reloj_mesita');
     // segunda mesita + lámpara simétrica al otro lado de la cama
-    this.box(-5.2, 3.2, 3.8, .8, .55, .8, this.mat(WOOD, 1, 1, 1));
+    this.table(-5.2, 3.2, 3.8, .8, .5, .8, mac);
     const lamp2 = new THREE.Mesh(new THREE.ConeGeometry(.22, .35, 8), this.plainMat(mac ? 0x2a2018 : 0xd8c9a0));
-    lamp2.position.set(-5.2, 3.75, 3.8); this.houseGroup.add(lamp2);
-    if (!mac) { const bulb2 = new THREE.Mesh(new THREE.SphereGeometry(.05, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffe8b0 })); bulb2.position.set(-5.2, 3.7, 3.8); this.houseGroup.add(bulb2); }
+    lamp2.position.set(-5.2, 3.72, 3.8); this.houseGroup.add(lamp2);
+    if (!mac) { const bulb2 = new THREE.Mesh(new THREE.SphereGeometry(.05, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffe8b0 })); bulb2.position.set(-5.2, 3.67, 3.8); this.houseGroup.add(bulb2); }
     // alfombra bajo la cama, cortinas, cuadro y banco a los pies de la cama
     this.rug(-6.0, 3.2, 2.4, 2.8, 2.0, 0x6a5a8a, mac);
     this.curtain(-8, 3.2, 2, 1.5, mac, false);      // ventana oeste (muro este/oeste)
@@ -2334,10 +2666,10 @@ const World = {
     if (mac) this.cobweb(-7.8, 5.9, 5.55, Math.PI / 2.3);
 
     /* ── DORMITORIO INFANTIL (x -8..-3, z -6..-1) ── */
-    this.box(-6.6, 3.2, -4.6, 1.5, .55, 1.0, this.mat(mac ? 'tela_macabra' : 'tela', 1, 1, 1)); // cama pequeña
-    // juguetes
+    this.bedReal(-6.6, 3.2, -4.6, 1.5, 1.0, mac, null);                            // cama pequeña realista
+    // juguetes (en el centro de la habitación, sin bloquear la puerta)
     const toyMat = this.plainMat(mac ? 0x3a2020 : 0xb85a5a);
-    [-4.2, -3.8, -4.4].forEach((px, i) => { const t = new THREE.Mesh(i === 1 ? new THREE.SphereGeometry(.16, 10, 10) : new THREE.BoxGeometry(.3, .3, .3), toyMat); t.position.set(px, 3.36 + (i === 1 ? .16 : .15), -2 + i * .5); this.houseGroup.add(t); });
+    [-5.2, -4.8, -5.5].forEach((px, i) => { const t = new THREE.Mesh(i === 1 ? new THREE.SphereGeometry(.16, 10, 10) : new THREE.BoxGeometry(.3, .3, .3), toyMat); t.position.set(px, 3.36 + (i === 1 ? .16 : .15), -2 + i * .4); this.houseGroup.add(t); });
     // ESTANTERÍA de libros (pared oeste de la habitación; macabra: ladeada + libros por el suelo)
     this.shelfBooks(-3.7, 3.2, -2.6, Math.PI / 2, mac);
     // caja de juguetes abierta (bonita) / volcada con juguetes regados (macabra)
@@ -2354,13 +2686,13 @@ const World = {
       });
     }
     // lámpara de estrella en la mesita de la cama infantil
-    this.box(-7.55, 3.2, -4.6, .7, .55, .7, this.mat(WOOD, 1, 1, 1));
+    this.table(-7.55, 3.2, -4.6, .7, .5, .7, mac);
     if (!mac) {
       const star = new THREE.Mesh(new THREE.OctahedronGeometry(.16), new THREE.MeshBasicMaterial({ color: 0xffd9a0 }));
-      star.position.set(-7.55, 4.0, -4.6); this.houseGroup.add(star);
+      star.position.set(-7.55, 3.98, -4.6); this.houseGroup.add(star);
     } else {
       const starOff = new THREE.Mesh(new THREE.OctahedronGeometry(.16), this.plainMat(0x1c1712));
-      starOff.position.set(-7.55, 3.9, -4.6); starOff.rotation.z = .5; this.houseGroup.add(starOff);
+      starOff.position.set(-7.55, 3.88, -4.6); starOff.rotation.z = .5; this.houseGroup.add(starOff);
     }
     // alfombra con dibujos + cortina + dibujo infantil en pared
     this.rug(-5.4, 3.2, -3.0, 2.2, 1.6, 0x8a7a3b, mac);
@@ -2387,10 +2719,7 @@ const World = {
 
     /* ── BAÑO 2 (x 4.6..8, z 3.4..6) ── */
     this.box(6.9, 3.2, 4.7, 1.9, .65, 1.0, this.plainMat(mac ? 0x4a3830 : 0xd8d4cc)); // bañera
-    const esp2 = new THREE.Mesh(new THREE.PlaneGeometry(.9, 1.1), new THREE.MeshBasicMaterial({ map: Tex.make(mac ? 'espejo_roto' : 'espejo') }));
-    esp2.position.set(6.0, 4.95, 5.82); esp2.rotation.y = Math.PI;
-    this.houseGroup.add(esp2);
-    this.makeInteractable(esp2, 'espejo2', { promptKey: 'int_espejo' });
+    this.mirrorWithReflection(6.0, 4.95, 5.78, Math.PI, .9, 1.1, mac, 'espejo2', mac);
     // alfombrilla + toallero + estantería de baño2
     this.rug(6.9, 3.2, 3.9, 1.1, .6, 0xa89a80, mac);
     if (!mac) {
@@ -2403,11 +2732,11 @@ const World = {
     this.picture(4.78, 4.9, 4.4, Math.PI / 2, mac, .6, .45);
     if (mac) this.cobweb(7.8, 5.9, 5.55, Math.PI / 2.3);
 
-    /* ── PASILLO P1 (x -3..4.6): lámpara de techo + cuadros + alfombra ── */
+    /* ── PASILLO P1 (x -3..4.6): lámpara de techo + cuadros en las paredes reales + alfombra ── */
     this.ceilingLamp(1, 5.95, 0, mac);
     this.rug(0.5, 3.2, .0, 1.6, 4.5, 0x8a5a4a, mac);
-    this.picture(-1, 4.9, .0, 0, mac, .8, .6);
-    this.picture(1.2, 4.9, .0, 0, mac, .8, .6);
+    this.picture(-2.83, 4.9, -1.6, Math.PI / 2, mac, .8, .6);    // pared oeste del pasillo (muro x=-3)
+    this.picture(4.43, 4.9, 1.6, -Math.PI / 2, mac, .8, .6);     // pared este del pasillo (muro x=4.6)
     if (mac) { this.cobweb(-2.9, 5.9, -1.4, Math.PI / 2.5); this.cobweb(4.4, 5.9, -1.4, -Math.PI / 2.5); }
 
     /* ── ARMARIO EMPOTRADO (x 4.6..8, z -6..-3): estantes + MARTILLO + PANEL OCULTO ── */
@@ -2446,11 +2775,14 @@ const World = {
   buildBasement() {
     const mac = true; // el sótano solo se ve en fase macabra
     const W = 'pared_macabra';
-    /* Perímetro sótano (y -3.0..-0.2): el hueco de escalera ya tiene sus muros */
-    this.wallX(-6, -8, 8, -3.0, 2.8, W, [[6.6, 7.7]]);
+    /* Perímetro sótano (y -3.0..-0.2): sin hueco de escalera (acceso por esfera de paso) */
+    this.wallX(-6, -8, 8, -3.0, 2.8, W, []);
     this.wallX(6, -8, 8, -3.0, 2.8, W, []);
     this.wallZ(-8, -6, 6, -3.0, 2.8, W, []);
     this.wallZ(8, -6, 6, -3.0, 2.8, W, []);
+
+    // ESFERA DE PASO para volver a subir (junto a la pared donde estaba la escalera)
+    if (Game.puzzles.p1) this.portalSphere(7.2, -3.0, -4.3, 'subir_sotano');
 
     /* SALA RITUAL (centro-oeste del sótano) */
     const piedra = this.mat('piedra_macabra', 1, 2, 2);
@@ -2554,6 +2886,16 @@ const World = {
   update(dt, t) {
     for (const p of this.flickerLights) {
       p.intensity = .55 + Math.abs(Math.sin(t * 7.3 + p.position.x)) * .55 + (Math.random() < .04 ? -.4 : 0);
+    }
+    for (const fn of this.tweens) { try { fn(dt, t); } catch (e) { /* tween de escena vieja */ } }
+    // relojes: si el jugador está cerca (<3 m), las manillas se mueven en tiempo real
+    if (Player && Player.pos) {
+      for (const c of this.clockMeshes) {
+        const d = c.position.distanceTo(Player.pos);
+        if (c.userData.clockAnim) {
+          if (d < 3.2) c.userData.clockAnim(dt, t);
+        }
+      }
     }
   },
 };
@@ -2979,6 +3321,19 @@ const Narrative = {
       case 'sotano':
         if (H()) { this.solveP1(hit); } else { Audio.playSfx('doorLocked'); Subtitle.show('sub_armario_hierro', 5); whisper('wh_anciano_d2'); }
         break;
+
+      /* ESFERAS DE PASO: bajar al sótano / subir a planta baja */
+      case 'bajar_sotano':
+        Audio.playSfx('door');
+        Player.pos.set(7.2, -2.9, -4.3); Player.vel.set(0, 0, 0); Player.applyToCamera();
+        Subtitle.show('sub_portal', 3.5);
+        break;
+      case 'subir_sotano':
+        Audio.playSfx('door');
+        Player.pos.set(7.2, .05, -4.3); Player.vel.set(0, 0, 0); Player.applyToCamera();
+        Subtitle.show('sub_portal', 3.5);
+        break;
+
       case 'martillo':
         Items.give('martillo');
         Game.flags.martilloCogido = true;
